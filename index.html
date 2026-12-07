@@ -162,6 +162,7 @@ svg{display:block;flex:none}
 .sheet h2{margin:0;font-size:18px;letter-spacing:-.01em}
 .sheet h3{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .sheet p{margin:0;color:var(--muted)}
+.linkbtn{display:inline;margin:0;padding:0;border:0;background:none;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .sheet .group{display:grid;gap:10px}
 .sheet .row{display:flex;gap:10px;flex-wrap:wrap}
 .sheet textarea{width:100%;min-height:90px;resize:vertical;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
@@ -368,8 +369,8 @@ svg{display:block;flex:none}
       <div class="group">
         <h3>Storage</h3>
         <p id="usage">Checking…</p>
-        <div class="row"><button class="btn" id="persistBtn" type="button">Ask iPhone to keep my titles</button></div>
         <p id="persistState"></p>
+        <p>If the line above says Not protected, try tapping: <button class="linkbtn" id="persistLink" type="button">Ask iPhone to keep my titles</button></p>
         <p class="note" id="lastProblem" hidden></p>
       </div>
 
@@ -400,7 +401,7 @@ svg{display:block;flex:none}
 <script>
 (() => {
 'use strict';
-const APP_VERSION = '1.2';
+const APP_VERSION = '1.3';
 const APP_FILES = ['index.html', 'manifest.webmanifest', 'pdf.min.js', 'pdf.worker.min.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const PDFJS_WORKER = 'pdf.worker.min.js';
 const $ = id => document.getElementById(id);
@@ -831,7 +832,7 @@ async function refreshStorage(){
 async function askPersist(){
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
 }
-$('persistBtn').addEventListener('click', async () => {
+$('persistLink').addEventListener('click', async () => {
   await askPersist();
   await refreshStorage();
 });
@@ -1701,6 +1702,8 @@ boot();
 <style>
 /* Home Screen app: the page fills the whole screen. Content keeps clear of the notch and home bar,
    but popups, their dim layer and the reader background run edge to edge so no strip shows a different color. */
+#app{position:fixed;inset:0;height:auto}
+html:has(.sheet-wrap:not([hidden])){background:var(--surface)}
 #library{top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px)}
 #stage{top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px)}
 .bar.top{padding-top:calc(10px + env(safe-area-inset-top,0px))}
