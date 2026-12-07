@@ -55,7 +55,7 @@ svg{display:block;flex:none}
 .btn.danger{color:var(--danger)}
 
 /* ---------- Library ---------- */
-#library{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-block:22px 48px;
+#library{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-block:34px 48px;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .lib-inner{max-width:980px;margin:0 auto;display:grid;gap:22px}
 .lib-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
@@ -773,7 +773,7 @@ async function refreshStorage(){
   try {
     if (navigator.storage && navigator.storage.estimate) {
       const est = await navigator.storage.estimate();
-      if (est.usage != null) text = vols.length + (vols.length === 1 ? ' title' : ' titles') + ' using ' + fmtBytes(est.usage) + (est.quota ? ' of about ' + fmtBytes(est.quota) + ' available.' : '.');
+      if (est.usage != null) text = vols.length + (vols.length === 1 ? ' title' : ' titles') + ' using ' + fmtBytes(est.usage) + (est.quota ? ' of about ' + fmtBytes(est.quota) + ' available (' + (est.usage / est.quota * 100).toFixed(2) + '% used).' : '.');
     }
   } catch (e) {}
   $('usage').textContent = text;
