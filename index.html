@@ -15,7 +15,6 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 html,body{background:#0d0f14}
-body{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 </style>
 </head>
 <body>
@@ -360,6 +359,13 @@ svg{display:block;flex:none}
       <header><h2>Settings</h2><button class="btn" id="setClose" type="button">Done</button></header>
 
       <div class="group">
+        <h3>Version</h3>
+        <p id="verText"></p>
+        <div class="row"><button class="btn" id="updateBtn" type="button">Refresh app</button></div>
+        <p id="verState"></p>
+      </div>
+
+      <div class="group">
         <h3>Storage</h3>
         <p id="usage">Checking…</p>
         <div class="row"><button class="btn" id="persistBtn" type="button">Ask iPhone to keep my titles</button></div>
@@ -394,6 +400,8 @@ svg{display:block;flex:none}
 <script>
 (() => {
 'use strict';
+const APP_VERSION = '1.2';
+const APP_FILES = ['index.html', 'manifest.webmanifest', 'pdf.min.js', 'pdf.worker.min.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const PDFJS_WORKER = 'pdf.worker.min.js';
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -767,7 +775,41 @@ $('volRemove').addEventListener('click', async () => {
   toast('Removed ' + v.title);
 });
 
-$('settingsBtn').addEventListener('click', () => { openSheet('setSheet'); refreshStorage(); });
+$('settingsBtn').addEventListener('click', () => { $('verText').textContent = 'Version ' + APP_VERSION; $('verState').textContent = ''; openSheet('setSheet'); refreshStorage(); });
+
+/* Refresh: fetch the newest copy of the app from the internet. The saved copy is only replaced after everything downloaded, so a bad connection never breaks the app. */
+async function refreshApp(){
+  const btn = $('updateBtn'), st = $('verState');
+  btn.disabled = true; st.textContent = 'Checking…';
+  try {
+    const base = new URL('.', location.href), bust = '?fresh=' + Date.now();
+    const get = async f => {
+      const r = await fetch(new URL(f, base).href + bust, { cache: 'reload' });
+      if (!r.ok) throw new Error('status ' + r.status);
+      return r;
+    };
+    const rIndex = await get('index.html');
+    const html = await rIndex.clone().text();
+    const m = html.match(/APP_VERSION = '([^']+)'/);
+    if (!m) throw new Error('no version');
+    if (m[1] === APP_VERSION) { st.textContent = 'You have the latest version.'; return; }
+    const fresh = [['index.html', rIndex]];
+    for (const f of APP_FILES) if (f !== 'index.html') fresh.push([f, await get(f)]);
+    if (window.caches) {
+      const names = (await caches.keys()).filter(k => k.indexOf('koma-') === 0);
+      const cache = await caches.open(names[0] || 'koma-v1');
+      for (const [f, resp] of fresh) await cache.put(new URL(f, base).href, resp);
+    }
+    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) reg.update().catch(() => {}); } catch (e) {}
+    st.textContent = 'Updated to version ' + m[1] + '. Restarting…';
+    setTimeout(() => location.reload(), 700);
+  } catch (e) {
+    st.textContent = 'Could not reach the internet. Try again when you are connected.';
+  } finally {
+    btn.disabled = false;
+  }
+}
+$('updateBtn').addEventListener('click', refreshApp);
 async function refreshStorage(){
   let text = vols.length + (vols.length === 1 ? ' title' : ' titles') + ' saved in this app.';
   try {
@@ -1656,6 +1698,14 @@ boot();
 })();
 </script>
 
+<style>
+/* Home Screen app: the page fills the whole screen. Content keeps clear of the notch and home bar,
+   but popups, their dim layer and the reader background run edge to edge so no strip shows a different color. */
+#library{top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px)}
+#stage{top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px)}
+.bar.top{padding-top:calc(10px + env(safe-area-inset-top,0px))}
+.bar.bottom{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+</style>
 <script>
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
