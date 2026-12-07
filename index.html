@@ -1,0 +1,1665 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Koma</title>
+<meta name="theme-color" content="#0d0f14">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Koma">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+html,body{background:#0d0f14}
+body{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+</style>
+</head>
+<body>
+<style>
+/* Layout: a library of volumes, and a full-height reading stage. Controls float over the stage and fade after a few idle seconds.
+   Look: committed dark, like a reading room. Ink-blue neutrals, one gold accent taken from the JoJolion logo. */
+:root{
+  --stage:#07080b;
+  --bg:#0d0f14;
+  --surface:#161a21;
+  --surface-2:#202530;
+  --line:#2c323e;
+  --fg:#eaebf0;
+  --muted:#939aa9;
+  --accent:#e3b341;
+  --accent-ink:#1b1405;
+  --danger:#ff8a80;
+  --scrim:color-mix(in srgb,#000 62%,transparent);
+  --font-ui:ui-sans-serif,system-ui,-apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Noto Sans JP",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--font-ui);overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+#app{position:relative;height:100%}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg{display:block;flex:none}
+
+.btn{height:40px;min-width:40px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:8px;
+  background:color-mix(in srgb,var(--surface) 90%,transparent);cursor:pointer;font-weight:600;touch-action:manipulation;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.btn:hover{background:var(--surface-2)}
+.btn.icon{padding:0;width:40px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#fff)}
+.btn.danger{color:var(--danger)}
+
+/* ---------- Library ---------- */
+#library{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-block:22px 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.lib-inner{max-width:980px;margin:0 auto;display:grid;gap:22px}
+.lib-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.lib-title{display:flex;align-items:center;gap:12px;min-width:0}
+.lib-title > div{min-width:0}
+.lib-head h1{margin:0;font-size:clamp(30px,8vw,40px);line-height:1.05;font-weight:800;letter-spacing:-.025em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-head p{margin:4px 0 0;color:var(--muted);min-height:21px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-actions{display:flex;gap:8px;flex:none}
+.banner{margin:0;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;background:var(--surface);color:var(--muted)}
+
+.sec{display:grid;gap:12px;align-content:start}
+.sec h2{margin:0;font-size:18px;letter-spacing:-.01em}
+.none{margin:0;padding:18px 14px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);text-align:center}
+.row-scroll{display:flex;gap:14px;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;
+  --gl:max(16px,env(safe-area-inset-left,0px));--gr:max(16px,env(safe-area-inset-right,0px));
+  padding:2px var(--gr) 10px var(--gl);margin-left:calc(-1 * var(--gl));margin-right:calc(-1 * var(--gr));scroll-padding-left:var(--gl);scrollbar-width:none}
+.row-scroll::-webkit-scrollbar{display:none}
+.row-scroll .vol{flex:none;width:118px;scroll-snap-align:start}
+.cover .badge{position:absolute;left:6px;top:6px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,#000 62%,transparent);color:var(--accent)}
+.folder-cover{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px;background:var(--line)}
+.folder-cover > *{background:var(--surface-2);min-width:0;min-height:0}
+.folder-cover .full{grid-column:1/-1;grid-row:1/-1}
+.folder-cover .only{grid-column:1/-1;grid-row:1/-1;display:grid;place-items:center;color:var(--muted)}
+.cont-x{width:28px;height:28px;top:5px;right:5px}
+.sh-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sh-text{min-width:0}
+.sh-text h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh-text p{margin:2px 0 0;font-size:13px}
+.opts{display:grid}
+.opt{display:flex;align-items:center;gap:16px;width:100%;height:54px;padding:0 4px;border:0;border-top:1px solid var(--line);background:none;color:var(--fg);font-size:16px;font-weight:600;text-align:left;cursor:pointer;touch-action:manipulation}
+.opt svg{color:var(--muted)}
+.opt.danger,.opt.danger svg{color:var(--danger)}
+.opt:active{background:var(--surface-2)}
+.sheet .note{font-size:13px}
+.menu-list{display:grid;gap:8px}
+.menu-item{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);text-align:left;cursor:pointer;touch-action:manipulation}
+.menu-item:hover:not(:disabled){background:var(--surface-2)}
+.menu-item:disabled{opacity:.5;cursor:default}
+.menu-item b{display:block;font-weight:650}
+.menu-item small{display:block;color:var(--muted)}
+.menu-item .ico{flex:none;color:var(--accent)}
+.sheet input[type=text]{width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;font-size:16px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,calc(50% - 7px)),1fr));gap:20px 14px}
+.vol{position:relative;min-width:0}
+.vol-open{display:grid;gap:8px;width:100%;padding:0;border:0;background:none;text-align:left;cursor:pointer;touch-action:manipulation}
+.cover{position:relative;aspect-ratio:886/1400;border-radius:6px;overflow:hidden;background:var(--surface-2);box-shadow:0 6px 18px color-mix(in srgb,#000 45%,transparent)}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.cover .bar-p{position:absolute;left:0;right:0;bottom:0;height:4px;background:color-mix(in srgb,#000 55%,transparent)}
+.cover .bar-p i{display:block;height:100%;background:var(--accent)}
+.vol .meta{display:grid;gap:1px;min-width:0}
+.vol .meta b{font-weight:650;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vol .meta span{color:var(--muted);font-size:12.5px}
+.vol-more{position:absolute;top:6px;right:6px;width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:50%;
+  background:color-mix(in srgb,#000 62%,transparent);color:var(--fg);cursor:pointer;touch-action:manipulation}
+
+
+/* ---------- Reader ---------- */
+#reader{position:absolute;inset:0;background:var(--stage);overflow:hidden}
+#stage{position:absolute;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:hidden}
+#slide{position:absolute;inset:0}
+#slide canvas{position:absolute;left:0;top:0;display:block;max-width:none;transform-origin:0 0}
+.edge{position:absolute;top:50%;z-index:3;transform:translateY(-50%);padding:9px 13px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);
+  color:var(--muted);font-weight:700;pointer-events:none;white-space:nowrap}
+.edge.left{left:10px}
+.edge.right{right:10px}
+.edge.armed{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+.bar{position:absolute;left:0;right:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;pointer-events:none;
+  padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px));
+  transition:opacity .2s,transform .2s,visibility 0s}
+.bar > *{pointer-events:auto}
+.top{top:0;padding-block:10px 26px;background:linear-gradient(to bottom,color-mix(in srgb,var(--stage) 92%,transparent),transparent)}
+.bottom{bottom:0;padding-block:26px 10px;background:linear-gradient(to top,color-mix(in srgb,var(--stage) 92%,transparent),transparent)}
+.ui-hidden .top{opacity:0;transform:translateY(-8px);visibility:hidden;transition:opacity .2s,transform .2s,visibility 0s .2s}
+.ui-hidden .bottom{opacity:0;transform:translateY(8px);visibility:hidden;transition:opacity .2s,transform .2s,visibility 0s .2s}
+.title{flex:1 1 0;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 8px var(--stage)}
+#bmBtn[aria-pressed="true"]{color:var(--accent)}
+#bmBtn[aria-pressed="true"] svg{fill:var(--accent)}
+.fitrow{flex:1 1 100%;display:flex;justify-content:center;pointer-events:none}
+.fitrow > *{pointer-events:auto}
+.zoomctl{display:flex;align-items:center;gap:6px;margin-left:auto}
+.zoomctl .pager{padding:0 8px;gap:3px;min-width:calc(4.5ch + 19px)}
+
+.scrub{flex:1 1 100%;padding-inline:4px}
+#slider{direction:rtl;-webkit-appearance:none;appearance:none;display:block;width:100%;height:24px;margin:0;background:transparent;cursor:pointer;touch-action:pan-y}
+#slider::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to left,var(--accent) var(--p,0%),var(--line) var(--p,0%))}
+#slider::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:var(--fg);border:3px solid var(--accent)}
+#slider::-moz-range-track{height:4px;border-radius:2px;background:var(--line)}
+#slider::-moz-range-progress{height:4px;border-radius:2px;background:var(--accent)}
+#slider::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--fg);border:3px solid var(--accent)}
+.controls{flex:1 1 100%;display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:8px;pointer-events:none}
+.controls > *{pointer-events:auto}
+.controls .spacer{flex:1}
+.pager{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--surface) 90%,transparent);font-variant-numeric:tabular-nums;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.pager input{width:3ch;min-width:0;border:0;border-radius:4px;background:transparent;color:var(--fg);font:inherit;font-weight:700;text-align:right;-moz-appearance:textfield;appearance:textfield;padding:2px 0}
+.pager input::-webkit-outer-spin-button,.pager input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pager span{color:var(--muted)}
+
+/* ---------- Sheets, toast, busy ---------- */
+.sheet-wrap{position:absolute;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;background:var(--scrim)}
+.sheet{width:100%;max-width:560px;max-height:88%;overflow-y:auto;display:grid;gap:14px;align-content:start;padding:18px 16px;border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;background:var(--surface);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:max(18px,env(safe-area-inset-bottom,0px))}
+.sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sheet h2{margin:0;font-size:18px;letter-spacing:-.01em}
+.sheet h3{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sheet p{margin:0;color:var(--muted)}
+.sheet .group{display:grid;gap:10px}
+.sheet .row{display:flex;gap:10px;flex-wrap:wrap}
+.sheet textarea{width:100%;min-height:90px;resize:vertical;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.bm-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.bm{display:flex;align-items:center;gap:12px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.bm .go{flex:1;display:flex;align-items:center;gap:12px;min-width:0;padding:0;border:0;background:none;text-align:left;cursor:pointer;touch-action:manipulation}
+.bm img,.bm .ph{width:72px;height:56px;object-fit:cover;border-radius:4px;background:var(--surface-2);flex:none}
+.bm b{display:block}
+.bm small{color:var(--muted)}
+
+#toast{position:absolute;left:50%;bottom:132px;z-index:40;max-width:min(92%,460px);transform:translate(-50%,6px);padding:10px 14px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);
+  color:var(--fg);font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#spin{position:absolute;left:50%;top:50%;margin:-14px 0 0 -14px;z-index:4}
+.spinner{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation-duration:2.4s}.bar,#toast{transition:none}}
+#busy{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 90%,transparent);text-align:center;padding:24px}
+#busy p{margin:0;color:var(--muted);overflow-wrap:anywhere;max-width:32ch}
+#busyBar{width:min(260px,70%);height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+#busyBar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+</style>
+
+<div id="app">
+  <!-- ================= Library ================= -->
+  <section id="library" aria-label="Library">
+    <div class="lib-inner">
+      <div class="lib-head">
+        <div class="lib-title">
+          <button class="btn icon" id="upBtn" type="button" aria-label="Back" title="Back" hidden>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          </button>
+          <div>
+            <h1 id="libTitle">Koma Reader</h1>
+            <p id="libCount"></p>
+          </div>
+        </div>
+        <div class="lib-actions">
+          <button class="btn primary icon" id="addBtn" type="button" aria-label="Add" title="Add" aria-haspopup="dialog">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button class="btn icon" id="settingsBtn" type="button" aria-label="Settings" title="Settings">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 16V3M1 14h6M9 8h6M17 16h6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <p class="banner" id="banner" hidden>Saving is not available in this view, so your titles will be gone when you close this page. Opening the app from your Home Screen fixes that.</p>
+
+      <div id="libBody" style="display:grid;gap:26px">
+        <section class="sec" id="contSec" aria-label="Continue reading">
+          <h2>Continue reading</h2>
+          <div class="row-scroll" id="contRow" hidden></div>
+          <p class="none" id="contNone">Nothing in Continue reading yet</p>
+        </section>
+        <section class="sec" aria-label="Library">
+          <h2 id="libHeading">Library</h2>
+          <div class="grid" id="grid" hidden></div>
+          <p class="none" id="libNone">Nothing in library yet</p>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Reader ================= -->
+  <section id="reader" hidden aria-label="Reader">
+    <div id="stage" role="img" aria-label="Manga page">
+      <div id="slide"></div>
+    </div>
+    <div class="edge left" id="edge" hidden><span></span></div>
+    <div id="spin" hidden><div class="spinner"></div></div>
+
+    <header class="bar top">
+      <button class="btn icon ctl" id="backBtn" type="button" aria-label="Back to library" title="Back to library">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="title" id="title"></div>
+      <button class="btn icon ctl" id="bmBtn" type="button" aria-pressed="false" aria-label="Bookmark this page" title="Bookmark this page">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>
+      </button>
+      <button class="btn icon ctl" id="bmListBtn" type="button" aria-label="Bookmarks" title="Bookmarks">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+      </button>
+      <div class="fitrow" id="fitRow" hidden>
+        <button class="btn ctl" id="fitBtn" type="button" title="Fit to screen (F)">Fit to screen</button>
+      </div>
+    </header>
+
+    <footer class="bar bottom">
+      <div class="scrub ctl"><input id="slider" class="rtl" type="range" min="1" max="1" step="1" value="1" aria-label="Page"></div>
+      <div class="controls">
+        <button class="btn icon ctl" id="btnL" type="button">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <label class="pager ctl"><input id="pageNum" type="number" min="1" max="1" value="1" inputmode="numeric" aria-label="Go to page"><span id="pageTotal">/ 1</span></label>
+        <button class="btn icon ctl" id="btnR" type="button">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <div class="zoomctl ctl">
+          <button class="btn icon" id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out (-)">&minus;</button>
+          <label class="pager"><input id="zoomPct" type="number" min="1" max="500" step="1" value="100" inputmode="numeric" aria-label="Zoom percent"><span>%</span></label>
+          <button class="btn icon" id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in (+)">+</button>
+        </div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ================= Sheets ================= -->
+  <div class="sheet-wrap" id="bmSheet" hidden>
+    <div class="sheet" role="dialog" aria-label="Bookmarks">
+      <header><h2>Bookmarks</h2><button class="btn" id="bmClose" type="button">Done</button></header>
+      <p>This title always reopens on the last page you read. Bookmarks are just places you want to find again.</p>
+      <ul class="bm-list" id="bmList"></ul>
+    </div>
+  </div>
+
+  <div class="sheet-wrap" id="volSheet" hidden>
+    <div class="sheet" role="dialog" aria-label="Options">
+      <header class="sh-head">
+        <div class="sh-text"><h2 id="volTitle"></h2><p id="volInfo"></p></div>
+        <button class="btn icon" id="volCancel" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </header>
+      <div class="opts">
+        <button class="opt" id="volMove" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h5M13 11l2 2-2 2"/></svg><span>Move to folder</span></button>
+        <button class="opt danger" id="volRemove" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg><span id="volRemoveLbl">Remove from app</span></button>
+      </div>
+      <p class="note" id="volNote" hidden>Only the copy inside this app is deleted. The original file in Files is not touched.</p>
+    </div>
+  </div>
+
+  <div class="sheet-wrap" id="contSheet" hidden>
+    <div class="sheet" role="dialog" aria-label="Remove from Continue reading">
+      <header><h2>Remove from Continue reading?</h2></header>
+      <p id="contTitle" style="color:var(--fg);font-weight:600"></p>
+      <p>This clears your reading progress for this title. It stays in your library, and your bookmarks are kept.</p>
+      <div class="row">
+        <button class="btn danger" id="contConfirm" type="button">Remove</button>
+        <button class="btn" id="contCancel" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet-wrap" id="addSheet" hidden>
+    <div class="sheet" role="dialog" aria-label="Add">
+      <header><h2 id="addTitle">Add</h2><button class="btn" id="addClose" type="button">Cancel</button></header>
+      <div class="menu-list">
+        <button class="menu-item" id="addPdfBtn" type="button">
+          <svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6M9.5 13.5L12 11l2.5 2.5"/></svg>
+          <span><b>Add titles</b><small>Pick one or more from the Files app</small></span>
+        </button>
+        <button class="menu-item" id="addFolderBtn" type="button">
+          <svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg>
+          <span><b>New folder</b><small id="addFolderSub">Group your titles inside the app</small></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet-wrap" id="nameSheet" hidden>
+    <div class="sheet" role="dialog" aria-label="Folder name">
+      <header><h2 id="nameTitle">New folder</h2></header>
+      <input type="text" id="nameInput" maxlength="80" placeholder="Folder name" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Folder name">
+      <div class="row">
+        <button class="btn primary" id="nameSave" type="button">Save</button>
+        <button class="btn" id="nameCancel" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet-wrap" id="folderSheet" hidden>
+    <div class="sheet" role="dialog" aria-label="Folder options">
+      <header class="sh-head">
+        <div class="sh-text"><h2 id="folderTitle"></h2><p id="folderInfo"></p></div>
+        <button class="btn icon" id="folderCancel" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </header>
+      <div class="opts">
+        <button class="opt" id="folderRename" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14 8l3 3"/></svg><span>Rename</span></button>
+        <button class="opt" id="folderMove" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h5M13 11l2 2-2 2"/></svg><span>Move to folder</span></button>
+        <button class="opt danger" id="folderDelete" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg><span id="folderDeleteLbl">Delete folder</span></button>
+      </div>
+      <p class="note" id="folderNote" hidden>Everything inside is kept and moves up one level.</p>
+    </div>
+  </div>
+
+  <div class="sheet-wrap" id="moveSheet" hidden>
+    <div class="sheet" role="dialog" aria-label="Move to">
+      <header><h2 id="moveTitle">Move to</h2><button class="btn" id="moveClose" type="button">Cancel</button></header>
+      <div class="menu-list" id="moveList"></div>
+      <p id="moveHint" hidden>You have no folders yet. Create one with the plus button first.</p>
+    </div>
+  </div>
+
+  <div class="sheet-wrap" id="setSheet" hidden>
+    <div class="sheet" role="dialog" aria-label="Settings">
+      <header><h2>Settings</h2><button class="btn" id="setClose" type="button">Done</button></header>
+
+      <div class="group">
+        <h3>Storage</h3>
+        <p id="usage">Checking…</p>
+        <div class="row"><button class="btn" id="persistBtn" type="button">Ask iPhone to keep my titles</button></div>
+        <p id="persistState"></p>
+        <p class="note" id="lastProblem" hidden></p>
+      </div>
+
+      <div class="group">
+        <h3>Backup</h3>
+        <p>Saves your last pages and bookmarks to a small file, so you can restore them if the app's data is ever cleared.</p>
+        <div class="row">
+          <button class="btn" id="backupBtn" type="button">Back up progress</button>
+          <button class="btn" id="restoreFileBtn" type="button">Restore from file</button>
+        </div>
+        <div class="group" id="backupBox" hidden>
+          <textarea id="backupText" readonly aria-label="Backup text"></textarea>
+          <div class="row"><button class="btn" id="backupCopy" type="button">Copy text</button></div>
+        </div>
+        <textarea id="restoreText" placeholder="Or paste backup text here" aria-label="Paste backup text"></textarea>
+        <div class="row"><button class="btn" id="restoreBtn" type="button">Restore from pasted text</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="busy" role="status" hidden><div class="spinner"></div><p id="busyText">Working…</p><div id="busyBar" hidden><i></i></div></div>
+</div>
+<input type="file" id="fileMulti" accept="application/pdf,.pdf" multiple hidden>
+<input type="file" id="fileRestore" accept="application/json,.json" hidden>
+
+<script src="pdf.min.js"></script>
+<script>
+(() => {
+'use strict';
+const PDFJS_WORKER = 'pdf.worker.min.js';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+function fmtBytes(n){
+  if (n >= 1e9) return (n / 1e9).toFixed(1) + ' GB';
+  if (n >= 1e6) return Math.round(n / 1e6) + ' MB';
+  return Math.max(1, Math.round(n / 1e3)) + ' KB';
+}
+const cleanName = name => name.replace(/\.pdf$/i, '').replace(/_/g, ' ');
+
+const saved = store.get('tk.settings') || {};
+/* Manga order only. zoom is the last zoom you chose, where 1 means fit to screen. */
+const prefs = { dir: 'rtl', zoom: clamp(Number(saved.zoom) || 1, 0.2, 5) };
+const savePrefs = () => store.set('tk.settings', prefs);
+
+const library = $('library'), reader = $('reader'), stage = $('stage'), slide = $('slide');
+const slider = $('slider'), pageNum = $('pageNum'), pageTotal = $('pageTotal');
+/* Number boxes are only as wide as their digits, so the text sits in the middle of its box. */
+const fitNum = el => { el.style.width = (Math.max(1, String(el.value).length) + 0.3) + 'ch'; };
+pageNum.addEventListener('input', () => fitNum(pageNum));
+const edge = $('edge'), spin = $('spin'), toastEl = $('toast'), busyEl = $('busy');
+
+/* ---------- Toast and busy ---------- */
+let toastT = 0;
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => toastEl.classList.remove('on'), 3000);
+}
+function busy(on, text, frac){
+  busyEl.hidden = !on;
+  if (text != null) $('busyText').textContent = text;
+  const bar = $('busyBar');
+  bar.hidden = frac == null;
+  if (frac != null) bar.firstElementChild.style.width = Math.round(clamp(frac, 0, 1) * 100) + '%';
+}
+
+/* ---------- Storage ---------- */
+/* vols: small records (title, page, bookmarks, cover). blobs: the PDF files themselves. */
+const DB = (() => {
+  let db = null;
+  const memVols = new Map(), memBlobs = new Map();
+  function open(){
+    return new Promise(resolve => {
+      if (!window.indexedDB) { resolve(false); return; }
+      let req;
+      try { req = indexedDB.open('tankobon', 1); } catch (e) { resolve(false); return; }
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore('vols', { keyPath: 'id' });
+        req.result.createObjectStore('blobs', { keyPath: 'id' });
+      };
+      req.onsuccess = () => { db = req.result; resolve(true); };
+      req.onerror = () => resolve(false);
+      req.onblocked = () => resolve(false);
+    });
+  }
+  function run(stores, mode, fn){
+    return new Promise((resolve, reject) => {
+      let out;
+      const tx = db.transaction(stores, mode);
+      tx.oncomplete = () => resolve(out ? out.result : undefined);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new DOMException('Aborted', 'AbortError'));
+      out = fn(tx);
+    });
+  }
+  return {
+    persistent: false,
+    async init(){ this.persistent = await open(); return this.persistent; },
+    allVols(){ return db ? run('vols', 'readonly', tx => tx.objectStore('vols').getAll()) : Promise.resolve([...memVols.values()]); },
+    putVol(v){
+      if (!db) { memVols.set(v.id, v); return Promise.resolve(); }
+      return run('vols', 'readwrite', tx => tx.objectStore('vols').put(v));
+    },
+    putBlob(id, blob){
+      if (!db) { memBlobs.set(id, blob); return Promise.resolve(); }
+      return run('blobs', 'readwrite', tx => tx.objectStore('blobs').put({ id, blob }));
+    },
+    async getBlob(id){
+      if (!db) return memBlobs.get(id) || null;
+      const rec = await run('blobs', 'readonly', tx => tx.objectStore('blobs').get(id));
+      return rec ? rec.blob : null;
+    },
+    deleteVol(id){
+      if (!db) { memVols.delete(id); memBlobs.delete(id); return Promise.resolve(); }
+      return run(['vols', 'blobs'], 'readwrite', tx => { tx.objectStore('blobs').delete(id); return tx.objectStore('vols').delete(id); });
+    }
+  };
+})();
+
+let vols = [];
+const volById = id => vols.find(v => v.id === id);
+
+/* ---------- PDF loading ---------- */
+/* The file stays in storage and PDF.js asks for pieces of it, so a 120 MB volume never has to sit fully in memory. */
+let TransportClass = null, sharedWorker = null;
+function getWorker(){
+  if (!window.pdfjsLib || !pdfjsLib.PDFWorker) return null;
+  if (!sharedWorker || sharedWorker.destroyed) { try { sharedWorker = new pdfjsLib.PDFWorker({ name: 'tankobon' }); } catch (e) { sharedWorker = null; } }
+  return sharedWorker;
+}
+function dropWorker(){ try { if (sharedWorker) sharedWorker.destroy(); } catch (e) {} sharedWorker = null; }
+function openDoc(blob){
+  if (!TransportClass) {
+    TransportClass = class extends pdfjsLib.PDFDataRangeTransport {
+      constructor(b){ super(b.size, null); this.blob = b; }
+      requestDataRange(begin, end){
+        this.blob.slice(begin, end).arrayBuffer().then(buf => this.onDataRange(begin, new Uint8Array(buf)), err => { console.error('Could not read part of the file', err); try { this.onError && this.onError(err); } catch (e) {} });
+      }
+      abort(){}
+    };
+  }
+  const opts = {
+    range: new TransportClass(blob), length: blob.size,
+    disableAutoFetch: true, disableStream: true, rangeChunkSize: 1 << 20, isEvalSupported: false
+  };
+  const w = getWorker();
+  if (w) opts.worker = w;
+  return pdfjsLib.getDocument(opts).promise;
+}
+async function openDocSafe(blob){
+  try { return await openDoc(blob); }
+  catch (err) {
+    console.warn('Range loading failed, reading the whole file', err);
+    const buf = await blob.arrayBuffer();
+    const opts = { data: new Uint8Array(buf), isEvalSupported: false };
+    const w = getWorker();
+    if (w) opts.worker = w;
+    return pdfjsLib.getDocument(opts).promise;
+  }
+}
+function canvasToBlob(canvas, type, q){ return new Promise(res => canvas.toBlob(res, type, q)); }
+async function makeCover(doc){
+  const page = await doc.getPage(1);
+  const base = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: Math.min(1, 420 / base.width) });
+  const c = document.createElement('canvas');
+  c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+  await page.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp, background: '#ffffff' }).promise;
+  page.cleanup();
+  return canvasToBlob(c, 'image/jpeg', 0.82);
+}
+
+/* ---------- Library ---------- */
+/* Folders live only inside the app. They are small records saved next to the volumes. */
+let coverUrls = [];
+let folders = [];
+let cur = null;                       // the folder being shown, or null for the top level
+const folderById = id => folders.find(f => f.id === id);
+const newFolderId = () => 'folder:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+const folderParent = f => (f.parent && folderById(f.parent)) ? f.parent : null;
+const volParent = v => (v.folder && folderById(v.folder)) ? v.folder : null;
+const childFolders = id => folders.filter(f => folderParent(f) === id).sort((a, b) => natural(a.name, b.name));
+const childVols = id => vols.filter(v => volParent(v) === id).sort((a, b) => natural(a.name, b.name));
+function volsInside(id){
+  let out = childVols(id);
+  childFolders(id).forEach(f => { out = out.concat(volsInside(f.id)); });
+  return out;
+}
+function folderPath(id){
+  const names = []; let f = folderById(id), guard = 0;
+  while (f && guard++ < 50) { names.unshift(f.name); f = folderById(folderParent(f)); }
+  return names;
+}
+const FOLDER_SVG = s => '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+const X_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const DOTS_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+
+function renderLibrary(){
+  coverUrls.forEach(u => URL.revokeObjectURL(u));
+  coverUrls = [];
+  if (cur && !folderById(cur)) cur = null;
+  const urlFor = v => { if (!v.cover) return ''; const u = URL.createObjectURL(v.cover); coverUrls.push(u); return u; };
+  const home = !cur;
+  $('banner').hidden = DB.persistent;
+  $('upBtn').hidden = home;
+  $('contSec').hidden = !home;
+  $('libHeading').hidden = !home;
+  if (home) {
+    $('libTitle').textContent = 'Koma Reader';
+    $('libCount').textContent = vols.length ? plural(vols.length, 'title') : '';
+  } else {
+    const trail = folderPath(cur);
+    $('libTitle').textContent = trail[trail.length - 1];
+    $('libCount').textContent = (trail.length > 1 ? trail.slice(0, -1).join(' / ') + ' · ' : '') + plural(volsInside(cur).length, 'title');
+  }
+
+  const volCard = (v, full) => {
+    const started = v.lastOpened > 0 && v.page >= 2;
+    const pct = started ? Math.round(v.page / v.n * 100) : 0;
+    const bm = v.bookmarks.length;
+    const sub = (started ? 'Page ' + v.page + ' of ' + v.n : v.n + ' pages') + (full && bm ? ' · ' + bm + (bm === 1 ? ' bookmark' : ' bookmarks') : '');
+    return '<div class="vol">' +
+      '<button class="vol-open" type="button" data-open="' + esc(v.id) + '" aria-label="Open ' + esc(v.title) + '">' +
+        '<div class="cover"><img alt="" src="' + urlFor(v) + '">' + (started ? '<div class="bar-p"><i style="width:' + pct + '%"></i></div>' : '') + '</div>' +
+        '<div class="meta"><b>' + esc(v.title) + '</b><span>' + esc(sub) + '</span></div>' +
+      '</button>' +
+      (full ? '<button class="vol-more" type="button" data-more="' + esc(v.id) + '" aria-label="Options for ' + esc(v.title) + '">' + DOTS_SVG + '</button>'
+            : '<button class="vol-more cont-x" type="button" data-contx="' + esc(v.id) + '" aria-label="Remove ' + esc(v.title) + ' from Continue reading" title="Remove from Continue reading">' + X_SVG + '</button>') +
+    '</div>';
+  };
+  const folderCard = f => {
+    const inside = volsInside(f.id), subs = childFolders(f.id).length;
+    const covers = inside.filter(v => v.cover).slice(0, 4);
+    let cells = '';
+    if (covers.length === 1) {
+      cells = '<img class="full" alt="" src="' + urlFor(covers[0]) + '">';
+    } else if (covers.length) {
+      cells = covers.map(v => '<img alt="" src="' + urlFor(v) + '">').join('');
+      for (let i = covers.length; i < 4; i++) cells += '<div></div>';
+    } else cells = '<div class="only">' + FOLDER_SVG(46) + '</div>';
+    const sub = plural(inside.length, 'title') + (subs ? ' · ' + plural(subs, 'folder') : '');
+    return '<div class="vol">' +
+      '<button class="vol-open" type="button" data-folder="' + esc(f.id) + '" aria-label="Open folder ' + esc(f.name) + '">' +
+        '<div class="cover folder-cover">' + cells + '<span class="badge">' + FOLDER_SVG(16) + '</span></div>' +
+        '<div class="meta"><b>' + esc(f.name) + '</b><span>' + esc(sub) + '</span></div>' +
+      '</button>' +
+      '<button class="vol-more" type="button" data-fmore="' + esc(f.id) + '" aria-label="Options for folder ' + esc(f.name) + '">' + DOTS_SVG + '</button>' +
+    '</div>';
+  };
+
+  if (home) {
+    const started = vols.filter(v => v.lastOpened > 0 && v.page >= 2 && v.page < v.n).sort((a, b) => b.lastOpened - a.lastOpened);
+    $('contRow').hidden = !started.length;
+    $('contNone').hidden = started.length > 0;
+    $('contRow').innerHTML = started.map(v => volCard(v, false)).join('');
+  }
+  const kids = childFolders(cur), here = childVols(cur);
+  const any = kids.length + here.length > 0;
+  $('grid').hidden = !any;
+  $('libNone').hidden = any;
+  $('libNone').textContent = home ? 'Nothing in library yet' : 'This folder is empty';
+  $('grid').innerHTML = kids.map(folderCard).join('') + here.map(v => volCard(v, true)).join('');
+}
+let pendingCont = null;
+function askDropFromContinue(id){
+  const v = volById(id);
+  if (!v) return;
+  pendingCont = id;
+  $('contTitle').textContent = v.title;
+  openSheet('contSheet');
+}
+$('contCancel').addEventListener('click', () => closeSheet('contSheet'));
+$('contConfirm').addEventListener('click', async () => {
+  const v = volById(pendingCont);
+  closeSheet('contSheet');
+  if (!v) return;
+  const before = { page: v.page, pos: v.pos, posY: v.posY, lastOpened: v.lastOpened };
+  Object.assign(v, { page: 1, pos: 0, posY: 0, lastOpened: 0 });
+  try { await DB.putVol(v); }
+  catch (e) { console.error(e); Object.assign(v, before); toast('Could not remove that'); return; }
+  renderLibrary();
+  toast('Removed from Continue reading');
+});
+function goTo(id){ cur = id; renderLibrary(); library.scrollTop = 0; }
+$('libBody').addEventListener('click', e => {
+  const cx = e.target.closest('[data-contx]');
+  if (cx) { askDropFromContinue(cx.dataset.contx); return; }
+  const open = e.target.closest('[data-open]'), more = e.target.closest('[data-more]');
+  const fold = e.target.closest('[data-folder]'), fmore = e.target.closest('[data-fmore]');
+  if (open) openVolume(open.dataset.open);
+  else if (more) showVolSheet(more.dataset.more);
+  else if (fold) goTo(fold.dataset.folder);
+  else if (fmore) showFolderSheet(fmore.dataset.fmore);
+});
+$('upBtn').addEventListener('click', () => { const f = folderById(cur); goTo(f ? folderParent(f) : null); });
+
+/* ---------- Adding titles ---------- */
+/* Adding a file that is already in the app replaces the saved copy and keeps its reading progress and bookmarks. */
+async function addFiles(list){
+  const files = [...list].filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf').sort((a, b) => natural(a.name, b.name));
+  if (!files.length) { toast('No PDF files in that selection'); return; }
+  let added = 0, replaced = 0;
+  const failed = [];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i], title = cleanName(f.name);
+    const old = vols.find(x => x.id === f.name + '|' + f.size) || vols.find(x => x.name.toLowerCase() === f.name.toLowerCase());
+    const id = old ? old.id : f.name + '|' + f.size;
+    busy(true, (old ? 'Replacing ' : 'Adding ') + title + ' (' + (i + 1) + ' of ' + files.length + ')', i / files.length);
+    let doc;
+    try {
+      doc = await openDocSafe(f);
+      const cover = await makeCover(doc);
+      if (old) {
+        await DB.putBlob(id, f);
+        const keep = { size: f.size, n: doc.numPages, cover, name: f.name };
+        const rec = Object.assign({}, old, keep);
+        rec.page = clamp(old.page || 1, 1, doc.numPages);
+        rec.bookmarks = (old.bookmarks || []).filter(b => b.page >= 1 && b.page <= doc.numPages);
+        await DB.putVol(rec);
+        Object.assign(old, rec);
+        replaced++;
+      } else {
+        const v = { id, name: f.name, title, size: f.size, n: doc.numPages, addedAt: Date.now(), cover, folder: cur || null, page: 1, pos: 0, posY: 0, lastOpened: 0, bookmarks: [] };
+        await DB.putBlob(id, f);
+        await DB.putVol(v);
+        vols.push(v);
+        added++;
+      }
+    } catch (err) {
+      console.error(err);
+      failed.push(err && err.name === 'QuotaExceededError' ? title + ' (not enough space)' : title);
+      if (!old) { try { await DB.deleteVol(id); } catch (e) {} }
+    } finally { if (doc) { try { doc.destroy(); } catch (e) {} } }
+  }
+  vols.sort((a, b) => natural(a.name, b.name));
+  busy(false);
+  renderLibrary();
+  const parts = [];
+  if (added) parts.push('Added ' + added + (added === 1 ? ' title' : ' titles'));
+  if (replaced) parts.push('Replaced ' + replaced + (replaced === 1 ? ' title' : ' titles') + '. Progress and bookmarks kept');
+  if (failed.length) parts.push('Could not add ' + failed.join(', '));
+  toast(parts.join('. ') || 'Nothing was added');
+  if (added || replaced) askPersist();
+}
+function bindPicker(input, handler){
+  input.addEventListener('change', () => { const list = [...input.files]; input.value = ''; if (list.length) handler(list); });
+}
+bindPicker($('fileMulti'), addFiles);
+const pickPdfs = () => $('fileMulti').click();
+
+let dragDepth = 0;
+addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); });
+addEventListener('drop', e => {
+  e.preventDefault(); dragDepth = 0;
+  const list = e.dataTransfer && e.dataTransfer.files ? [...e.dataTransfer.files] : [];
+  if (list.length && reader.hidden) addFiles(list);
+});
+
+/* ---------- Sheets ---------- */
+function openSheet(id){ toastEl.classList.remove('on'); $(id).hidden = false; }
+function closeSheet(id){ $(id).hidden = true; }
+['bmSheet', 'volSheet', 'setSheet', 'contSheet', 'addSheet', 'nameSheet', 'folderSheet', 'moveSheet'].forEach(id => {
+  $(id).addEventListener('click', e => { if (e.target === $(id)) closeSheet(id); });
+});
+$('bmClose').addEventListener('click', () => closeSheet('bmSheet'));
+$('setClose').addEventListener('click', () => closeSheet('setSheet'));
+$('volCancel').addEventListener('click', () => closeSheet('volSheet'));
+
+let pendingRemove = null, removeArmed = false;
+function showVolSheet(id){
+  const v = volById(id);
+  if (!v) return;
+  pendingRemove = id; removeArmed = false;
+  $('volTitle').textContent = v.title;
+  $('volInfo').textContent = v.n + ' pages · ' + fmtBytes(v.size);
+  $('volRemoveLbl').textContent = 'Remove from app';
+  $('volNote').hidden = true;
+  openSheet('volSheet');
+}
+$('volRemove').addEventListener('click', async () => {
+  if (!removeArmed) { removeArmed = true; $('volRemoveLbl').textContent = 'Tap again to remove'; $('volNote').hidden = false; return; }
+  const v = volById(pendingRemove);
+  closeSheet('volSheet');
+  if (!v) return;
+  try { await DB.deleteVol(v.id); } catch (e) { toast('Could not remove that title'); return; }
+  vols = vols.filter(x => x.id !== v.id);
+  renderLibrary();
+  toast('Removed ' + v.title);
+});
+
+$('settingsBtn').addEventListener('click', () => { openSheet('setSheet'); refreshStorage(); });
+async function refreshStorage(){
+  let text = vols.length + (vols.length === 1 ? ' title' : ' titles') + ' saved in this app.';
+  try {
+    if (navigator.storage && navigator.storage.estimate) {
+      const est = await navigator.storage.estimate();
+      if (est.usage != null) text = vols.length + (vols.length === 1 ? ' title' : ' titles') + ' using ' + fmtBytes(est.usage) + (est.quota ? ' of about ' + fmtBytes(est.quota) + ' available.' : '.');
+    }
+  } catch (e) {}
+  $('usage').textContent = text;
+  let state = '';
+  try {
+    if (navigator.storage && navigator.storage.persisted) {
+      state = (await navigator.storage.persisted()) ? 'Protected: iPhone will not clear this app’s data to free space.' : 'Not protected yet. iPhone may clear this app’s data if you do not open it for a long time.';
+    }
+  } catch (e) {}
+  $('persistState').textContent = state;
+  setProblem(lastProblem);
+}
+async function askPersist(){
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+}
+$('persistBtn').addEventListener('click', async () => {
+  await askPersist();
+  await refreshStorage();
+});
+
+/* ---------- Add menu, folders, moving ---------- */
+$('addBtn').addEventListener('click', () => {
+  const f = folderById(cur);
+  $('addTitle').textContent = f ? 'Add to ' + f.name : 'Add to library';
+  $('addFolderSub').textContent = f ? 'A subfolder inside ' + f.name : 'Group your titles inside the app';
+  openSheet('addSheet');
+});
+$('addClose').addEventListener('click', () => closeSheet('addSheet'));
+$('addPdfBtn').addEventListener('click', () => { closeSheet('addSheet'); pickPdfs(); });
+$('addFolderBtn').addEventListener('click', () => { closeSheet('addSheet'); openName({ mode: 'create', parent: cur }); });
+
+let nameMode = null;
+function openName(m){
+  nameMode = m;
+  $('nameTitle').textContent = m.mode === 'create' ? 'New folder' : 'Rename folder';
+  $('nameInput').value = m.mode === 'rename' ? folderById(m.id).name : '';
+  openSheet('nameSheet');
+  $('nameInput').focus();
+}
+async function saveName(){
+  const name = $('nameInput').value.trim().replace(/\s+/g, ' ');
+  if (!name) { toast('Type a name first'); return; }
+  try {
+    if (nameMode.mode === 'create') {
+      const f = { id: newFolderId(), isFolder: true, name, parent: nameMode.parent || null, created: Date.now() };
+      await DB.putVol(f);
+      folders.push(f);
+      toast('Created ' + name);
+    } else {
+      const f = folderById(nameMode.id);
+      if (!f) { closeSheet('nameSheet'); return; }
+      f.name = name;
+      await DB.putVol(f);
+    }
+  } catch (e) { console.error(e); toast('Could not save that folder'); return; }
+  closeSheet('nameSheet');
+  renderLibrary();
+}
+$('nameSave').addEventListener('click', saveName);
+$('nameCancel').addEventListener('click', () => closeSheet('nameSheet'));
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveName(); } });
+
+let pendingFolder = null, folderArmed = false;
+function showFolderSheet(id){
+  const f = folderById(id);
+  if (!f) return;
+  pendingFolder = id; folderArmed = false;
+  $('folderTitle').textContent = f.name;
+  $('folderInfo').textContent = plural(volsInside(id).length, 'title') + ' · ' + plural(childFolders(id).length, 'folder');
+  $('folderDeleteLbl').textContent = 'Delete folder';
+  $('folderNote').hidden = true;
+  openSheet('folderSheet');
+}
+$('folderCancel').addEventListener('click', () => closeSheet('folderSheet'));
+$('folderRename').addEventListener('click', () => { closeSheet('folderSheet'); if (folderById(pendingFolder)) openName({ mode: 'rename', id: pendingFolder }); });
+$('folderMove').addEventListener('click', () => { closeSheet('folderSheet'); openMove({ kind: 'folder', id: pendingFolder }); });
+$('folderDelete').addEventListener('click', async () => {
+  if (!folderArmed) { folderArmed = true; $('folderDeleteLbl').textContent = 'Tap again to delete'; $('folderNote').hidden = false; return; }
+  const f = folderById(pendingFolder);
+  closeSheet('folderSheet');
+  if (!f) return;
+  const up = folderParent(f);
+  try {
+    for (const v of childVols(f.id)) { v.folder = up; await DB.putVol(v); }
+    for (const c of childFolders(f.id)) { c.parent = up; await DB.putVol(c); }
+    await DB.deleteVol(f.id);
+  } catch (e) { console.error(e); toast('Could not delete that folder'); renderLibrary(); return; }
+  folders = folders.filter(x => x.id !== f.id);
+  if (cur === f.id) cur = up;
+  renderLibrary();
+  toast('Deleted folder ' + f.name);
+});
+$('volMove').addEventListener('click', () => { closeSheet('volSheet'); openMove({ kind: 'vol', id: pendingRemove }); });
+
+let moveItem = null;
+function openMove(item){
+  const isFolder = item.kind === 'folder';
+  const rec = isFolder ? folderById(item.id) : volById(item.id);
+  if (!rec) return;
+  moveItem = item;
+  const here = isFolder ? folderParent(rec) : volParent(rec);
+  const banned = new Set();
+  if (isFolder) { const walk = id => { banned.add(id); childFolders(id).forEach(c => walk(c.id)); }; walk(item.id); }
+  const rows = [{ id: null, name: 'Library (top level)', depth: 0, root: true }];
+  const list = (parent, depth) => childFolders(parent).forEach(f => { if (banned.has(f.id)) return; rows.push({ id: f.id, name: f.name, depth }); list(f.id, depth + 1); });
+  list(null, 0);
+  $('moveTitle').textContent = 'Move to';
+  $('moveList').innerHTML = rows.map(r => {
+    const same = r.id === here;
+    return '<button class="menu-item" type="button" data-dest="' + esc(r.id || '') + '"' + (same ? ' disabled' : '') + ' style="padding-left:' + (14 + r.depth * 18) + 'px">' +
+      '<span class="ico">' + FOLDER_SVG(20) + '</span><span><b>' + esc(r.name) + '</b>' + (same ? '<small>Current location</small>' : '') + '</span></button>';
+  }).join('');
+  $('moveHint').hidden = rows.length > 1;
+  openSheet('moveSheet');
+}
+$('moveClose').addEventListener('click', () => closeSheet('moveSheet'));
+$('moveList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-dest]');
+  if (!b || b.disabled || !moveItem) return;
+  const dest = b.dataset.dest || null;
+  const isFolder = moveItem.kind === 'folder';
+  const rec = isFolder ? folderById(moveItem.id) : volById(moveItem.id);
+  closeSheet('moveSheet');
+  if (!rec) return;
+  const before = isFolder ? rec.parent : rec.folder;
+  if (isFolder) rec.parent = dest; else rec.folder = dest;
+  try { await DB.putVol(rec); }
+  catch (err) { console.error(err); if (isFolder) rec.parent = before; else rec.folder = before; toast('Could not move that'); return; }
+  renderLibrary();
+  toast('Moved to ' + (dest ? folderById(dest).name : 'the library'));
+});
+
+/* ---------- Backup and restore ---------- */
+function backupObj(){
+  return {
+    app: 'tankobon', version: 1, exported: new Date().toISOString(),
+    folders: folders.map(f => ({ id: f.id, name: f.name, parent: f.parent || null })),
+    volumes: vols.map(v => ({ id: v.id, title: v.title, folder: v.folder || null, page: v.page, pos: v.pos, lastOpened: v.lastOpened, bookmarks: v.bookmarks.map(b => ({ page: b.page, t: b.t })) }))
+  };
+}
+$('backupBtn').addEventListener('click', async () => {
+  const text = JSON.stringify(backupObj(), null, 1);
+  try {
+    const file = new File([text], 'koma-backup.json', { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Koma backup' }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  $('backupText').value = text;
+  $('backupBox').hidden = false;
+  toast('Copy this text and keep it somewhere safe');
+});
+$('backupCopy').addEventListener('click', async () => {
+  const ta = $('backupText');
+  try { await navigator.clipboard.writeText(ta.value); toast('Copied'); }
+  catch (e) { ta.focus(); ta.select(); toast('Select the text and copy it'); }
+});
+async function applyBackup(text){
+  let data;
+  try { data = JSON.parse(text); } catch (e) { toast('That is not a valid backup'); return; }
+  if (!data || data.app !== 'tankobon' || !Array.isArray(data.volumes)) { toast('That is not a valid backup'); return; }
+  if (Array.isArray(data.folders)) {
+    for (const x of data.folders) {
+      if (!x || typeof x.id !== 'string' || typeof x.name !== 'string' || folderById(x.id)) continue;
+      const f = { id: x.id, isFolder: true, name: x.name.slice(0, 80), parent: x.parent || null, created: Date.now() };
+      try { await DB.putVol(f); folders.push(f); } catch (e) {}
+    }
+  }
+  let hit = 0;
+  for (const b of data.volumes) {
+    const v = volById(b.id);
+    if (!v) continue;
+    v.page = clamp(parseInt(b.page, 10) || 1, 1, v.n);
+    v.pos = clamp(Number(b.pos) || 0, 0, 1);
+    v.lastOpened = Number(b.lastOpened) || 0;
+    if (b.folder && folderById(b.folder)) v.folder = b.folder;
+    v.bookmarks = (b.bookmarks || []).filter(x => x && x.page >= 1 && x.page <= v.n).map(x => {
+      const old = v.bookmarks.find(o => o.page === x.page);
+      return { page: x.page, t: x.t || Date.now(), thumb: old ? old.thumb : '' };
+    });
+    try { await DB.putVol(v); hit++; } catch (e) {}
+  }
+  renderLibrary();
+  const missing = data.volumes.length - hit;
+  toast('Restored ' + hit + (hit === 1 ? ' title' : ' titles') + (missing > 0 ? '. Add the other ' + missing + ' titles and restore again.' : '.'));
+}
+$('restoreFileBtn').addEventListener('click', () => $('fileRestore').click());
+$('fileRestore').addEventListener('change', async () => {
+  const f = $('fileRestore').files[0]; $('fileRestore').value = '';
+  if (f) applyBackup(await f.text());
+});
+$('restoreBtn').addEventListener('click', () => { const t = $('restoreText').value.trim(); if (t) applyBackup(t); else toast('Paste the backup text first'); });
+
+/* ---------- Reader state ---------- */
+const MAXZ = 5, TURN_PX = 80;
+const R = { vol: null, doc: null, n: 0, page: 1, entry: null, token: 0, vw: 0, vh: 0, W: 0, H: 0, z: 1, zUser: prefs.zoom, zmin: 1, tx: 0, ty: 0, open: false };
+const cache = new Map();
+let clock = 0, turning = false, motionId = 0;
+
+function posToTx(pos, b){
+  if (b.maxX - b.minX < 1) return b.minX;
+  return prefs.dir === 'rtl' ? b.minX + pos * (b.maxX - b.minX) : b.maxX - pos * (b.maxX - b.minX);
+}
+function txToPos(b = bounds()){
+  const range = b.maxX - b.minX;
+  if (range < 1) return 0;
+  return clamp(prefs.dir === 'rtl' ? (R.tx - b.minX) / range : (b.maxX - R.tx) / range, 0, 1);
+}
+function posYToTy(py, b){
+  if (b.maxY - b.minY < 1) return b.minY;
+  return b.maxY - py * (b.maxY - b.minY);
+}
+function tyToPos(b = bounds()){
+  const range = b.maxY - b.minY;
+  if (range < 1) return 0;
+  return clamp((b.maxY - R.ty) / range, 0, 1);
+}
+function bounds(z = R.z){
+  const Wz = R.W * z, Hz = R.H * z;
+  const bx = Wz <= R.vw ? [(R.vw - Wz) / 2, (R.vw - Wz) / 2] : [R.vw - Wz, 0];
+  const by = Hz <= R.vh ? [(R.vh - Hz) / 2, (R.vh - Hz) / 2] : [R.vh - Hz, 0];
+  return { minX: bx[0], maxX: bx[1], minY: by[0], maxY: by[1] };
+}
+/* Fit to screen (100%): a landscape page takes this share of the usable height, so its corners clear the curved edges of the phone. */
+const FIT = 0.9;
+function fitBase(pw, ph, vw, vh){
+  const fitW = vw / pw, fitH = vh / ph;
+  return pw > ph ? fitH * FIT : Math.min(fitW, fitH * FIT);
+}
+const containScale = (pw, ph, vw, vh) => Math.min(vw / pw, vh / ph);
+
+/* ---------- Page rendering and cache ---------- */
+function getPage(p){
+  let e = cache.get(p);
+  if (!e) {
+    e = {};
+    e.promise = renderPage(p).then(r => { Object.assign(e, r); return e; });
+    cache.set(p, e);
+    e.promise.catch(() => { if (cache.get(p) === e) cache.delete(p); });
+  }
+  e.t = ++clock;
+  return e.promise;
+}
+async function renderPage(p){
+  const doc = R.doc;
+  const page = await doc.getPage(p);
+  if (Math.abs(p - R.page) > 3) { page.cleanup(); throw new Error('stale'); }
+  const base = page.getViewport({ scale: 1 });
+  const dpr = window.devicePixelRatio || 1;
+  const vw = stage.clientWidth || 800, vh = stage.clientHeight || 600;
+  let s = clamp(dpr * fitBase(base.width, base.height, vw, vh), 1, 1.25);
+  s = Math.min(s, Math.sqrt(6e6 / (base.width * base.height)));
+  const vp = page.getViewport({ scale: s });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.floor(vp.width));
+  canvas.height = Math.max(1, Math.floor(vp.height));
+  const ctx = canvas.getContext('2d', { alpha: false });
+  await page.render({ canvasContext: ctx, viewport: vp, background: '#ffffff' }).promise;
+  page.cleanup();
+  if (doc !== R.doc) { canvas.width = 0; canvas.height = 0; throw new Error('stale'); }
+  return { canvas, pw: base.width, ph: base.height };
+}
+function dropCache(){
+  for (const e of cache.values()) { if (e && e.canvas) { e.canvas.width = 0; e.canvas.height = 0; } }
+  cache.clear();
+}
+function evict(){
+  while (cache.size > 5) {
+    let far = null, fd = -1;
+    for (const p of cache.keys()) { const d = Math.abs(p - R.page); if (d > fd) { fd = d; far = p; } }
+    if (far == null || far === R.page) break;
+    const e = cache.get(far);
+    cache.delete(far);
+    if (e && e.canvas) { e.canvas.width = 0; e.canvas.height = 0; }
+  }
+}
+function prefetch(){
+  const order = [R.page + 1, R.page - 1, R.page + 2].filter(p => p >= 1 && p <= R.n);
+  (async () => { for (const p of order) { try { await getPage(p); } catch (e) {} } evict(); })();
+}
+
+/* ---------- Showing a page ---------- */
+let spinT = 0, saveT = 0;
+async function showPage(p, opts = {}){
+  p = clamp(p, 1, R.n);
+  const my = ++R.token;
+  R.page = p;
+  syncReaderUI();
+  clearTimeout(spinT);
+  spinT = setTimeout(() => { spin.hidden = false; }, 220);
+  let e;
+  try { e = await getPage(p); }
+  catch (err) {
+    if (my !== R.token) return false;
+    clearTimeout(spinT); spin.hidden = true;
+    toast('Could not draw page ' + p);
+    console.error(err);
+    return false;
+  }
+  if (my !== R.token) return false;
+  clearTimeout(spinT); spin.hidden = true;
+  stopMotion();
+  R.entry = e;
+  slide.replaceChildren(e.canvas);
+  layoutPage(opts.pos == null ? 0 : opts.pos, opts.posY == null ? 0 : opts.posY);
+  saveSoon();
+  prefetch();
+  return true;
+}
+function layoutPage(pos, posY = 0){
+  if (!R.entry) return;
+  R.vw = stage.clientWidth; R.vh = stage.clientHeight;
+  const { pw, ph, canvas } = R.entry;
+  const base = fitBase(pw, ph, R.vw, R.vh);
+  R.W = pw * base; R.H = ph * base;
+  canvas.style.width = R.W + 'px';
+  canvas.style.height = R.H + 'px';
+  /* Zoom out is allowed until the whole page is on screen. The zoom you chose carries over from page to page. */
+  R.zmin = Math.min(1, containScale(pw, ph, R.vw, R.vh) / base);
+  R.z = clamp(R.zUser, R.zmin, MAXZ);
+  const b = bounds(R.z);
+  R.tx = posToTx(pos, b);
+  R.ty = posYToTy(posY, b);
+  applyView();
+}
+let raf = 0;
+function scheduleApply(){ if (!raf) raf = requestAnimationFrame(() => { raf = 0; applyView(); }); }
+function applyView(){
+  if (!R.entry) return;
+  R.entry.canvas.style.transform = 'translate3d(' + R.tx + 'px,' + R.ty + 'px,0) scale(' + R.z + ')';
+  const zp = $('zoomPct');
+  if (document.activeElement !== zp) zp.value = Math.round(R.z * 100);
+  fitNum(zp);
+  $('fitRow').hidden = Math.abs(R.z - 1) < 0.005;
+}
+new ResizeObserver(() => { if (R.open && R.entry) layoutPage(txToPos(), tyToPos()); }).observe(stage);
+
+/* ---------- Progress ---------- */
+function saveSoon(){
+  clearTimeout(saveT);
+  saveT = setTimeout(flushSave, 600);
+}
+function flushSave(){
+  clearTimeout(saveT);
+  const v = R.vol;
+  if (!v || !R.open) return;
+  v.page = R.page;
+  v.pos = txToPos();
+  v.posY = tyToPos();
+  v.lastOpened = Date.now();
+  DB.putVol(v).catch(e => console.warn('Could not save progress', e));
+}
+addEventListener('pagehide', flushSave);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) flushSave();
+  else if (R.open) requestWake();
+});
+
+/* ---------- Opening and closing ---------- */
+let wakeLock = null;
+async function requestWake(){
+  try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+function releaseWake(){ try { if (wakeLock) wakeLock.release(); } catch (e) {} wakeLock = null; }
+
+const errText = err => {
+  const n = err && err.name && err.name !== 'Error' ? err.name + ': ' : '';
+  return (n + String((err && err.message) || err || 'unknown problem')).slice(0, 90);
+};
+async function loadDoc(id){
+  let last;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const blob = await DB.getBlob(id);
+      if (!blob) { const e = new Error('This title is missing from storage'); e.missing = true; throw e; }
+      return await openDocSafe(blob);
+    } catch (err) {
+      last = err;
+      if (err && err.missing) break;
+      console.warn('Open attempt ' + (attempt + 1) + ' failed', err);
+      dropWorker();
+      await wait(400);
+    }
+  }
+  throw last;
+}
+function setProblem(text){ lastProblem = text; const el = $('lastProblem'); if (el) { el.textContent = text ? 'Last problem: ' + text : ''; el.hidden = !text; } }
+let lastProblem = '';
+async function openVolume(id){
+  const vol = volById(id);
+  if (!vol) return;
+  busy(true, 'Opening ' + vol.title + '…');
+  try {
+    const doc = await loadDoc(id);
+    dropCache();
+    Object.assign(R, { vol, doc, n: doc.numPages, page: 1, entry: null, open: true, z: 1 });
+    $('title').textContent = vol.title;
+    document.title = vol.title + ' | Koma';
+    library.hidden = true; reader.hidden = false;
+    syncReaderUI();
+    busy(false);
+    const startPage = clamp(vol.page || 1, 1, R.n);
+    await showPage(startPage, { pos: vol.pos || 0, posY: vol.posY || 0 });
+    showUI();
+    requestWake();
+    if (location.hash !== '#read') location.hash = 'read';
+    if (startPage > 1) toast('Back on page ' + startPage);
+  } catch (err) {
+    console.error(err);
+    busy(false);
+    setProblem(vol.title + ': ' + errText(err));
+    if (err && err.missing) toast('That title is no longer saved in the app. Add it again from the + menu.');
+    else toast('Could not open that title (' + errText(err) + '). Try again. If it keeps happening, add the same file again, your progress is kept.');
+  }
+}
+function closeReader(){
+  if (!R.open) return;
+  flushSave();
+  R.open = false;
+  try { R.doc.destroy(); } catch (e) {}
+  dropCache(); R.doc = null; R.entry = null; R.token++;
+  slide.replaceChildren();
+  stopMotion();
+  releaseWake();
+  closeSheet('bmSheet');
+  edge.hidden = true;
+  reader.hidden = true; library.hidden = false;
+  document.title = 'Koma';
+  renderLibrary();
+}
+$('backBtn').addEventListener('click', () => { if (location.hash === '#read') location.hash = ''; else closeReader(); });
+addEventListener('hashchange', () => { if (R.open && location.hash !== '#read') closeReader(); });
+
+/* ---------- Controls ---------- */
+function syncReaderUI(){
+  if (!R.vol) return;
+  const n = R.n;
+  slider.max = n;
+  slider.value = R.page;
+  slider.style.setProperty('--p', (n > 1 ? (R.page - 1) / (n - 1) * 100 : 0) + '%');
+  pageNum.max = n;
+  if (document.activeElement !== pageNum) pageNum.value = R.page;
+  pageTotal.textContent = '/ ' + n;
+  const nd = String(n).length;
+  pageNum.parentElement.style.minWidth = 'calc(' + (2 * nd + 2.3) + 'ch + 30px)';
+  fitNum(pageNum);
+  const leftNext = prefs.dir === 'rtl';
+  $('btnL').setAttribute('aria-label', leftNext ? 'Next page' : 'Previous page');
+  $('btnR').setAttribute('aria-label', leftNext ? 'Previous page' : 'Next page');
+  $('btnL').title = (leftNext ? 'Next page' : 'Previous page') + ' (←)';
+  $('btnR').title = (leftNext ? 'Previous page' : 'Next page') + ' (→)';
+  const marked = R.vol.bookmarks.some(b => b.page === R.page);
+  $('bmBtn').setAttribute('aria-pressed', String(marked));
+  $('bmBtn').setAttribute('aria-label', marked ? 'Remove bookmark from this page' : 'Bookmark this page');
+}
+const stepLeft = () => goPage(prefs.dir === 'rtl' ? R.page + 1 : R.page - 1);
+const stepRight = () => goPage(prefs.dir === 'rtl' ? R.page - 1 : R.page + 1);
+function goPage(p){
+  if (p < 1) { toast('This is the first page'); return; }
+  if (p > R.n) { toast('That is the last page'); return; }
+  showPage(p, { pos: 0 });
+}
+$('btnL').addEventListener('click', stepLeft);
+$('btnR').addEventListener('click', stepRight);
+slider.addEventListener('input', () => showPage(parseInt(slider.value, 10), { pos: 0 }));
+function jump(){ const v = parseInt(pageNum.value, 10); if (!isNaN(v)) goPage(v); }
+pageNum.addEventListener('change', jump);
+pageNum.addEventListener('focus', () => pageNum.select());
+
+/* Zoom controls */
+function commitZoom(z){ R.zUser = z; if (Math.abs(prefs.zoom - z) > 1e-4) { prefs.zoom = z; savePrefs(); } }
+let zoomSaveT = 0, zoomTypeT = 0;
+function commitZoomSoon(){ clearTimeout(zoomSaveT); zoomSaveT = setTimeout(() => commitZoom(R.z), 300); }
+const zoomInput = $('zoomPct');
+zoomInput.addEventListener('input', () => fitNum(zoomInput));
+function applyTypedZoom(){
+  if (!R.entry) return;
+  const v = parseFloat(zoomInput.value);
+  if (isNaN(v) || v <= 0) return;
+  const want = v / 100;
+  if (want < R.zmin - 0.005) toast('Smallest size for this page is ' + Math.ceil(R.zmin * 100) + '%');
+  else if (want > MAXZ) toast('Largest size is ' + MAXZ * 100 + '%');
+  zoomTo(want, R.vw / 2, R.vh / 2);
+}
+function nudgeZoom(d){ if (R.entry) zoomTo(Math.round((R.z + d) * 100) / 100, R.vw / 2, R.vh / 2); }
+zoomInput.addEventListener('input', () => { clearTimeout(zoomTypeT); zoomTypeT = setTimeout(applyTypedZoom, 900); });
+zoomInput.addEventListener('change', () => { clearTimeout(zoomTypeT); applyTypedZoom(); });
+zoomInput.addEventListener('focus', () => zoomInput.select());
+zoomInput.addEventListener('blur', () => { clearTimeout(zoomTypeT); applyView(); });
+$('zoomIn').addEventListener('click', () => nudgeZoom(0.1));
+$('zoomOut').addEventListener('click', () => nudgeZoom(-0.1));
+$('fitBtn').addEventListener('click', () => resetZoom());
+
+/* Bookmarks */
+function makeThumb(canvas){
+  try {
+    const w = 200, h = Math.round(canvas.height / canvas.width * w);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(canvas, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', 0.7);
+  } catch (e) { return ''; }
+}
+async function toggleBookmark(){
+  const v = R.vol;
+  const i = v.bookmarks.findIndex(b => b.page === R.page);
+  if (i >= 0) { v.bookmarks.splice(i, 1); toast('Bookmark removed'); }
+  else {
+    v.bookmarks.push({ page: R.page, t: Date.now(), thumb: R.entry ? makeThumb(R.entry.canvas) : '' });
+    v.bookmarks.sort((a, b) => a.page - b.page);
+    toast('Bookmarked page ' + R.page);
+  }
+  syncReaderUI();
+  try { await DB.putVol(v); } catch (e) { toast('Could not save that bookmark'); }
+}
+$('bmBtn').addEventListener('click', toggleBookmark);
+function renderBookmarks(){
+  const v = R.vol;
+  const list = $('bmList');
+  if (!v.bookmarks.length) { list.innerHTML = '<li><p>No bookmarks yet. Tap the bookmark button while reading to mark a page.</p></li>'; return; }
+  list.innerHTML = v.bookmarks.map(b =>
+    '<li class="bm"><button class="go" type="button" data-bm="' + b.page + '">' +
+      (b.thumb ? '<img alt="" src="' + b.thumb + '">' : '<span class="ph"></span>') +
+      '<span><b>Page ' + b.page + '</b><small>' + esc(new Date(b.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '</small></span></button>' +
+      '<button class="btn icon" type="button" data-bmdel="' + b.page + '" aria-label="Remove bookmark on page ' + b.page + '">' +
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></li>'
+  ).join('');
+}
+$('bmListBtn').addEventListener('click', () => { renderBookmarks(); openSheet('bmSheet'); });
+$('bmList').addEventListener('click', async e => {
+  const go = e.target.closest('[data-bm]'), del = e.target.closest('[data-bmdel]');
+  if (go) { closeSheet('bmSheet'); showPage(parseInt(go.dataset.bm, 10), { pos: 0 }); }
+  if (del) {
+    const p = parseInt(del.dataset.bmdel, 10);
+    R.vol.bookmarks = R.vol.bookmarks.filter(b => b.page !== p);
+    renderBookmarks(); syncReaderUI();
+    try { await DB.putVol(R.vol); } catch (err) {}
+  }
+});
+
+/* Controls visibility */
+let hideT = 0;
+function showUI(){
+  reader.classList.remove('ui-hidden');
+  clearTimeout(hideT);
+  hideT = setTimeout(() => {
+    const ae = document.activeElement;
+    if (document.querySelector('.ctl:hover') || (ae && ae.matches && ae.matches('.bar input'))) { showUI(); return; }
+    reader.classList.add('ui-hidden');
+  }, 3500);
+}
+function hideUI(){ clearTimeout(hideT); reader.classList.add('ui-hidden'); }
+function toggleUI(){ if (reader.classList.contains('ui-hidden')) showUI(); else hideUI(); }
+
+/* ---------- Motion ---------- */
+function stopMotion(){ motionId++; }
+function animateView(to, ms){
+  stopMotion();
+  if (reduceMotion.matches || ms <= 0) { R.tx = to.tx; R.ty = to.ty; R.z = to.z; applyView(); saveSoon(); return Promise.resolve(); }
+  const from = { tx: R.tx, ty: R.ty, z: R.z }, t0 = performance.now(), id = motionId;
+  return new Promise(res => {
+    const step = now => {
+      if (id !== motionId) { res(); return; }
+      const k = clamp((now - t0) / ms, 0, 1), e = 1 - Math.pow(1 - k, 3);
+      R.tx = from.tx + (to.tx - from.tx) * e;
+      R.ty = from.ty + (to.ty - from.ty) * e;
+      R.z = from.z + (to.z - from.z) * e;
+      applyView();
+      if (k < 1) requestAnimationFrame(step); else { saveSoon(); res(); }
+    };
+    requestAnimationFrame(step);
+  });
+}
+function startMomentum(vx, vy){
+  const id = ++motionId, b = bounds();
+  let last = performance.now();
+  const step = now => {
+    if (id !== motionId) return;
+    const dt = Math.min(32, now - last); last = now;
+    const f = Math.exp(-dt / 260);
+    vx *= f; vy *= f;
+    R.tx = clamp(R.tx + vx * dt, b.minX, b.maxX);
+    R.ty = clamp(R.ty + vy * dt, b.minY, b.maxY);
+    if (R.tx === b.minX || R.tx === b.maxX) vx = 0;
+    if (R.ty === b.minY || R.ty === b.maxY) vy = 0;
+    applyView();
+    if (Math.hypot(vx, vy) < 0.02) { saveSoon(); return; }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function settle(){
+  const b = bounds();
+  return animateView({ tx: clamp(R.tx, b.minX, b.maxX), ty: clamp(R.ty, b.minY, b.maxY), z: R.z }, 180);
+}
+function zoomTo(z, x, y){
+  z = clamp(z, R.zmin, MAXZ);
+  commitZoom(z);
+  const ux = (x - R.tx) / R.z, uy = (y - R.ty) / R.z, b = bounds(z);
+  return animateView({ tx: clamp(x - ux * z, b.minX, b.maxX), ty: clamp(y - uy * z, b.minY, b.maxY), z }, 200);
+}
+function resetZoom(){
+  if (!R.entry) return;
+  const b0 = bounds(), pos = txToPos(b0), py = tyToPos(b0), b = bounds(1);
+  commitZoom(1);
+  animateView({ tx: posToTx(pos, b), ty: posYToTy(py, b), z: 1 }, 200);
+}
+
+/* Page turn: the page slides away in the direction of the push, the next one slides in. */
+async function turn(fwd, sgn){
+  if (turning || !R.entry) return;
+  const np = R.page + (fwd ? 1 : -1);
+  if (np < 1 || np > R.n) { toast(np < 1 ? 'This is the first page' : 'That is the last page'); edge.hidden = true; settle(); return; }
+  turning = true;
+  edge.hidden = true;
+  const anim = !reduceMotion.matches;
+  if (anim) {
+    slide.style.transition = 'transform 130ms ease-in, opacity 130ms';
+    slide.style.transform = 'translateX(' + (sgn * R.vw * 0.45) + 'px)';
+    slide.style.opacity = '0';
+    await wait(130);
+  }
+  await showPage(np, { pos: fwd ? 0 : 1, posY: fwd ? 0 : 1 });
+  if (anim) {
+    slide.style.transition = 'none';
+    slide.style.transform = 'translateX(' + (-sgn * R.vw * 0.3) + 'px)';
+    void slide.offsetWidth;
+    slide.style.transition = 'transform 170ms ease-out, opacity 170ms';
+    slide.style.transform = 'none';
+    slide.style.opacity = '1';
+    await wait(170);
+    slide.style.transition = 'none';
+  }
+  turning = false;
+}
+
+/* ---------- Touch and mouse gestures ---------- */
+const P = new Map();
+let g = null, pinch = null, lastTap = null, tapT = 0;
+const rubber = x => { const d = 140, c = 0.5, a = Math.abs(x); return Math.sign(x) * (1 - 1 / (a * c / d + 1)) * d; };
+const local = (cx, cy) => { const r = stage.getBoundingClientRect(); return { x: cx - r.left, y: cy - r.top }; };
+
+function beginDrag(x, y, t){
+  const b = bounds();
+  const tx0 = clamp(R.tx, b.minX, b.maxX);
+  /* A page turn only counts when the swipe starts at the edge, so a long swipe that merely reaches the edge stops there. */
+  g = { sx: x, sy: y, tx0, ty0: clamp(R.ty, b.minY, b.maxY), moved: false, overX: 0, overY: 0, t0: t, samples: [{ t, x, y }],
+        canPos: tx0 >= b.maxX - 2, canNeg: tx0 <= b.minX + 2 };
+}
+function dragTo(x, y){
+  const b = bounds();
+  const rx = g.tx0 + (x - g.sx), ry = g.ty0 + (y - g.sy);
+  const cx = clamp(rx, b.minX, b.maxX), cy = clamp(ry, b.minY, b.maxY);
+  const pannableY = b.maxY - b.minY > 1;
+  g.overX = rx - cx;
+  g.overY = pannableY ? ry - cy : 0;
+  const allowed = g.overX > 0 ? g.canPos : g.canNeg;
+  R.tx = cx + (allowed ? rubber(g.overX) : Math.sign(g.overX) * Math.min(Math.abs(g.overX) * 0.15, 16));
+  R.ty = pannableY ? cy + rubber(g.overY) : b.minY;
+  scheduleApply();
+  updateEdge(allowed ? g.overX : 0);
+}
+function updateEdge(overX){
+  const a = Math.abs(overX);
+  if (a < 20) { edge.hidden = true; return; }
+  const fwd = prefs.dir === 'rtl' ? overX > 0 : overX < 0;
+  const np = R.page + (fwd ? 1 : -1);
+  edge.className = 'edge ' + (overX > 0 ? 'left' : 'right') + (a >= TURN_PX && np >= 1 && np <= R.n ? ' armed' : '');
+  edge.firstElementChild.textContent = np < 1 ? 'First page' : np > R.n ? 'Last page' : (fwd ? 'Next page' : 'Previous page');
+  edge.hidden = false;
+}
+function velocity(){
+  const s = g.samples, last = s[s.length - 1];
+  let first = s[0];
+  for (let i = s.length - 1; i >= 0; i--) { if (last.t - s[i].t >= 70) { first = s[i]; break; } }
+  const dt = last.t - first.t;
+  return dt > 0 ? { x: (last.x - first.x) / dt, y: (last.y - first.y) / dt } : { x: 0, y: 0 };
+}
+function endDrag(){
+  const ox = g.overX, v = velocity();
+  const allowed = ox > 0 ? g.canPos : g.canNeg;
+  g = null;
+  const a = allowed ? Math.abs(ox) : 0;
+  if (ox !== 0 && !allowed) { edge.hidden = true; settle(); return; }
+  if (a > 0) {
+    const flick = a >= 28 && Math.abs(v.x) > 0.8 && Math.sign(v.x) === Math.sign(ox);
+    if (a >= TURN_PX || flick) {
+      const fwd = prefs.dir === 'rtl' ? ox > 0 : ox < 0;
+      turn(fwd, Math.sign(ox));
+      return;
+    }
+    edge.hidden = true;
+    settle();
+    return;
+  }
+  edge.hidden = true;
+  const b = bounds();
+  if (R.ty < b.minY || R.ty > b.maxY || R.tx < b.minX || R.tx > b.maxX) { settle(); return; }
+  if (Math.hypot(v.x, v.y) > 0.05) startMomentum(v.x, v.y); else saveSoon();
+}
+/* Tap zones: the outer fifth of the screen on each side. A single tap anywhere shows or hides the bars. A double tap turns the page
+   in the side zones, or zooms in the middle. Both taps of a double tap have to land in the same zone. */
+const TAP_ZONE = 0.21;
+function zoneAt(x){
+  const w = stage.clientWidth || 1;
+  return x < w * TAP_ZONE ? 'left' : x > w * (1 - TAP_ZONE) ? 'right' : 'mid';
+}
+function onTap(x, y, downX){
+  const zone = zoneAt(x);
+  if (zoneAt(downX) !== zone) return;
+  const now = performance.now();
+  if (lastTap && lastTap.zone === zone && now - lastTap.t < 320 && Math.hypot(x - lastTap.x, y - lastTap.y) < 40) {
+    clearTimeout(tapT); lastTap = null;
+    if (zone === 'mid') {
+      if (Math.abs(R.z - 1) < 0.05) zoomTo(2.6, x, y); else resetZoom();
+    } else {
+      const sgn = zone === 'left' ? 1 : -1;
+      const fwd = prefs.dir === 'rtl' ? sgn > 0 : sgn < 0;
+      hideUI();
+      turn(fwd, sgn);
+    }
+    return;
+  }
+  clearTimeout(tapT);
+  lastTap = { t: now, x, y, zone };
+  tapT = setTimeout(() => { lastTap = null; toggleUI(); }, 280);
+}
+function beginPinch(){
+  g = null;
+  const [a, b] = [...P.values()];
+  const c = local((a.x + b.x) / 2, (a.y + b.y) / 2);
+  pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: R.z, ux: (c.x - R.tx) / R.z, uy: (c.y - R.ty) / R.z };
+  edge.hidden = true;
+  hideUI();
+}
+function pinchMove(){
+  const [a, b] = [...P.values()];
+  const c = local((a.x + b.x) / 2, (a.y + b.y) / 2);
+  const z = clamp(pinch.z0 * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0, R.zmin, MAXZ), bb = bounds(z);
+  R.z = z; R.zUser = z;
+  R.tx = clamp(c.x - pinch.ux * z, bb.minX, bb.maxX);
+  R.ty = clamp(c.y - pinch.uy * z, bb.minY, bb.maxY);
+  scheduleApply();
+}
+stage.addEventListener('pointerdown', e => {
+  if (!R.entry || turning) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+  stopMotion();
+  P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (P.size === 1) beginDrag(e.clientX, e.clientY, e.timeStamp);
+  else if (P.size === 2) beginPinch();
+});
+stage.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse' && !P.size) showUI();
+  if (!P.has(e.pointerId)) return;
+  P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && P.size >= 2) { pinchMove(); return; }
+  if (!g) return;
+  g.samples.push({ t: e.timeStamp, x: e.clientX, y: e.clientY });
+  if (g.samples.length > 8) g.samples.shift();
+  if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 8) { g.moved = true; hideUI(); clearTimeout(tapT); lastTap = null; }
+  if (g.moved) dragTo(e.clientX, e.clientY);
+});
+function onUp(e, cancelled){
+  if (!P.has(e.pointerId)) return;
+  P.delete(e.pointerId);
+  if (pinch) {
+    if (P.size < 2) {
+      pinch = null;
+      commitZoom(R.z);
+      const rem = [...P.values()][0];
+      if (rem) { beginDrag(rem.x, rem.y, e.timeStamp); g.moved = true; } else { g = null; }
+      settle();
+    }
+    return;
+  }
+  if (!g || P.size) return;
+  if (cancelled) { g = null; settle(); return; }
+  if (!g.moved) { const p = local(e.clientX, e.clientY), d = local(g.sx, g.sy); g = null; onTap(p.x, p.y, d.x); return; }
+  endDrag();
+}
+stage.addEventListener('pointerup', e => onUp(e, false));
+stage.addEventListener('pointercancel', e => onUp(e, true));
+
+let wheelOver = 0, wheelT = 0;
+stage.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (!R.entry || turning) return;
+  stopMotion();
+  const c = local(e.clientX, e.clientY);
+  if (e.ctrlKey) {
+    const z = clamp(R.z * Math.exp(-e.deltaY * 0.01), R.zmin, MAXZ), bb = bounds(z);
+    const ux = (c.x - R.tx) / R.z, uy = (c.y - R.ty) / R.z;
+    R.z = z; R.zUser = z; commitZoomSoon();
+    R.tx = clamp(c.x - ux * z, bb.minX, bb.maxX); R.ty = clamp(c.y - uy * z, bb.minY, bb.maxY);
+    scheduleApply(); return;
+  }
+  const b = bounds(), pannableY = b.maxY - b.minY > 1;
+  let mx = -e.deltaX, my = pannableY ? -e.deltaY : 0;
+  if (!pannableY && Math.abs(e.deltaY) > Math.abs(e.deltaX)) mx = prefs.dir === 'rtl' ? e.deltaY : -e.deltaY;
+  const tx = R.tx + mx;
+  R.tx = clamp(tx, b.minX, b.maxX);
+  R.ty = clamp(R.ty + my, b.minY, b.maxY);
+  scheduleApply();
+  const over = tx - R.tx;
+  if (over !== 0) {
+    wheelOver += over;
+    clearTimeout(wheelT); wheelT = setTimeout(() => { wheelOver = 0; }, 220);
+    if (Math.abs(wheelOver) > 260) {
+      const fwd = prefs.dir === 'rtl' ? wheelOver > 0 : wheelOver < 0;
+      const s = Math.sign(wheelOver); wheelOver = 0;
+      turn(fwd, s);
+    }
+  }
+}, { passive: false });
+
+/* ---------- Keyboard ---------- */
+function stepRead(fwd){
+  const rtl = prefs.dir === 'rtl', b = bounds();
+  const move = (fwd === rtl ? 1 : -1) * R.vw * 0.8;
+  const target = clamp(R.tx + move, b.minX, b.maxX);
+  if (b.maxX - b.minX < 1 || Math.abs(target - R.tx) < 2) { turn(fwd, fwd === rtl ? 1 : -1); return; }
+  animateView({ tx: target, ty: R.ty, z: R.z }, 180);
+}
+addEventListener('keydown', e => {
+  if (!R.open || reader.hidden) return;
+  if (e.target === pageNum) {
+    if (e.key === 'Enter') { jump(); pageNum.blur(); }
+    else if (e.key === 'Escape') pageNum.blur();
+    return;
+  }
+  if (e.target === zoomInput) {
+    if (e.key === 'Enter') { clearTimeout(zoomTypeT); applyTypedZoom(); zoomInput.blur(); }
+    else if (e.key === 'Escape') zoomInput.blur();
+    return;
+  }
+  if (e.target.tagName === 'TEXTAREA') return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const zoomed = R.z > 1.001, rtl = prefs.dir === 'rtl';
+  const panY = d => { const b = bounds(); animateView({ tx: R.tx, ty: clamp(R.ty + d, b.minY, b.maxY), z: R.z }, 140); };
+  let used = true;
+  switch (e.key) {
+    case 'ArrowLeft':  stepRead(rtl); break;
+    case 'ArrowRight': stepRead(!rtl); break;
+    case 'ArrowUp':    zoomed ? panY(R.vh * 0.5) : stepRead(false); break;
+    case 'ArrowDown':  zoomed ? panY(-R.vh * 0.5) : stepRead(true); break;
+    case ' ':          stepRead(!e.shiftKey); break;
+    case 'PageDown':   goPage(R.page + 1); break;
+    case 'PageUp':     goPage(R.page - 1); break;
+    case 'Home':       showPage(1, { pos: 0 }); break;
+    case 'End':        showPage(R.n, { pos: 0 }); break;
+    case '+': case '=': nudgeZoom(0.1); break;
+    case '-': case '_': nudgeZoom(-0.1); break;
+    case '0':          resetZoom(); break;
+    case 'f': case 'F': resetZoom(); break;
+    case 'b': case 'B': toggleBookmark(); break;
+    case 'Escape':     if (zoomed) resetZoom(); else showUI(); break;
+    default: used = false;
+  }
+  if (used) { e.preventDefault(); showUI(); }
+});
+
+/* ---------- Boot ---------- */
+async function boot(){
+  if (!window.pdfjsLib) {
+    $('banner').textContent = 'The reader engine did not load. Check your connection and reload the page.';
+    $('banner').hidden = false;
+  } else {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+  }
+  await DB.init();
+  try {
+    const all = await DB.allVols();
+    folders = all.filter(x => x.isFolder);
+    vols = all.filter(x => !x.isFolder).map(v => Object.assign({ folder: null, page: 1, pos: 0, posY: 0, lastOpened: 0, bookmarks: [] }, v));
+    vols.sort((a, b) => natural(a.name, b.name));
+  } catch (e) { console.error(e); vols = []; folders = []; }
+  if (location.hash === '#read') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; } }
+  renderLibrary();
+}
+boot();
+})();
+</script>
+
+<script>
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+}
+</script>
+</body>
+</html>
