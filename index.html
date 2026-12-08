@@ -45,7 +45,7 @@ button{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 svg{display:block;flex:none}
 
-.btn{height:40px;min-width:40px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:8px;
+.btn{margin:0;height:40px;min-width:40px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:8px;
   background:color-mix(in srgb,var(--surface) 90%,transparent);cursor:pointer;font-weight:600;touch-action:manipulation;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .btn:hover{background:var(--surface-2)}
 .btn.icon{padding:0;width:40px}
@@ -72,13 +72,17 @@ svg{display:block;flex:none}
   --gl:max(16px,env(safe-area-inset-left,0px));--gr:max(16px,env(safe-area-inset-right,0px));
   padding:2px var(--gr) 10px var(--gl);margin-left:calc(-1 * var(--gl));margin-right:calc(-1 * var(--gr));scroll-padding-left:var(--gl);scrollbar-width:none}
 .row-scroll::-webkit-scrollbar{display:none}
-.row-scroll .vol{flex:none;width:118px;scroll-snap-align:start}
+.row-scroll .vol{flex:none;width:78px;scroll-snap-align:start}
+.row-scroll{padding-bottom:2px}
+.row-scroll .vol .meta b{-webkit-line-clamp:1;font-size:13px}
+.row-scroll .vol .meta span{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cover .badge{position:absolute;left:6px;top:6px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,#000 62%,transparent);color:var(--accent)}
 .folder-cover{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px;background:var(--line)}
 .folder-cover > *{background:var(--surface-2);min-width:0;min-height:0}
 .folder-cover .full{grid-column:1/-1;grid-row:1/-1}
 .folder-cover .only{grid-column:1/-1;grid-row:1/-1;display:grid;place-items:center;color:var(--muted)}
 .cont-x{width:28px;height:28px;top:5px;right:5px}
+.row-scroll .cont-x{width:24px;height:24px;top:4px;right:4px}
 .sh-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .sh-text{min-width:0}
 .sh-text h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -166,6 +170,7 @@ svg{display:block;flex:none}
 .x-btn{width:40px;height:40px;margin:-6px -8px -6px 0;padding:0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:999px;background:none;color:var(--muted);opacity:.7;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:opacity .2s}
 .x-btn:active{opacity:.35;transition:opacity .05s}
 #setSheet .sheet,#logSheet .sheet{font-size:13px}
+#verState:empty{display:none}
 .linkbtn.pressed{color:#5c6371;transition:color .05s}
 .vlog{display:grid;gap:14px;margin:0;padding:0;list-style:none}
 .vlog b{display:block;color:var(--fg);font-weight:600}
@@ -220,7 +225,7 @@ svg{display:block;flex:none}
 
       <p class="banner" id="banner" hidden>Saving is not available in this view, so your titles will be gone when you close this page. Opening the app from your Home Screen fixes that.</p>
 
-      <div id="libBody" style="display:grid;gap:26px">
+      <div id="libBody" style="display:grid;gap:18px">
         <section class="sec" id="contSec" aria-label="Continue reading">
           <h2>Continue reading</h2>
           <div class="row-scroll" id="contRow" hidden></div>
@@ -417,9 +422,10 @@ svg{display:block;flex:none}
 <script>
 (() => {
 'use strict';
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 /* Newest first. Times are Eastern. Add a line here with every new version. */
 const VERSION_LOG = [
+  { v: '1.6', when: 'Dec 7, 2026, 7:36 PM', notes: ['Smaller Continue reading previews so more of the Library fits on screen', 'Less empty space under the Refresh app button', 'Titles in the Library are sorted A to Z by the name shown, after folders'] },
   { v: '1.5', when: 'Dec 7, 2026, 7:15 PM', notes: ['Smaller text in Settings so fewer lines wrap', 'Popups are less rounded', 'Cancel and Done buttons replaced by a soft X (Add, Settings and Version log)', 'Fixed the time shown for 1.4'] },
   { v: '1.4', when: 'Dec 7, 2026, 7:02 PM', notes: ['Popups are now rounded on every corner and float just above the bottom edge', 'Links darken briefly when tapped', 'Added this version log'] },
   { v: '1.3', when: 'Dec 7, 2026, 6:43 PM', notes: ['Popups now fill the screen height', 'The keep my titles button became a link under the storage text'] },
@@ -591,7 +597,7 @@ const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 const folderParent = f => (f.parent && folderById(f.parent)) ? f.parent : null;
 const volParent = v => (v.folder && folderById(v.folder)) ? v.folder : null;
 const childFolders = id => folders.filter(f => folderParent(f) === id).sort((a, b) => natural(a.name, b.name));
-const childVols = id => vols.filter(v => volParent(v) === id).sort((a, b) => natural(a.name, b.name));
+const childVols = id => vols.filter(v => volParent(v) === id).sort((a, b) => natural(a.title || a.name, b.title || b.name));
 function volsInside(id){
   let out = childVols(id);
   childFolders(id).forEach(f => { out = out.concat(volsInside(f.id)); });
