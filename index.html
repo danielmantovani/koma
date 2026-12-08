@@ -425,9 +425,10 @@ svg{display:block;flex:none}
 <script>
 (() => {
 'use strict';
-const APP_VERSION = '1.9';
+const APP_VERSION = '1.10';
 /* Newest first. Times are Eastern. Add a line here with every new version. */
 const VERSION_LOG = [
+  { v: '1.10', when: 'Dec 7, 2026, 8:02 PM', notes: ['Added a Refresh anyway link after the latest-version message, to force a reload', 'Fixed covers turning into a question mark after opening a title and going back, and covers repair themselves if they ever break'] },
   { v: '1.9', when: 'Dec 7, 2026, 7:56 PM', notes: ['The X on Continue reading previews is now centered in its bubble'] },
   { v: '1.8', when: 'Dec 7, 2026, 7:52 PM', notes: ['Continue reading previews a touch smaller so the Library fits above the dark bar', 'Buttons no longer stay lit after a tap', 'The message under Refresh app disappears by itself after a few seconds'] },
   { v: '1.7', when: 'Dec 7, 2026, 7:46 PM', notes: ['Continue reading previews are a bit bigger again, so the Library ends just above the dark bar on iPhone'] },
@@ -684,6 +685,37 @@ function renderLibrary(){
   $('libNone').textContent = home ? 'Nothing in library yet' : 'This folder is empty';
   $('grid').innerHTML = kids.map(folderCard).join('') + here.map(v => volCard(v, true)).join('');
 }
+/* Covers are small, so keep each one as an ordinary in-memory image instead of a file-backed copy from storage. iPhone can lose
+   the link to a stored copy after it has been shown and saved again, which left a question mark. If a cover still fails, rebuild it from the file. */
+async function detachCover(v){
+  if (!v.cover) return;
+  try {
+    const type = v.cover.type || 'image/jpeg';
+    const buf = v.cover.arrayBuffer ? await v.cover.arrayBuffer() : await new Response(v.cover).arrayBuffer();
+    if (!buf.byteLength) throw new Error('empty cover');
+    v.cover = new Blob([buf], { type });
+  } catch (e) { console.warn('Cover could not be read, it will be rebuilt', e); v.cover = null; }
+}
+const repairTried = new Set();
+async function repairCover(id){
+  const v = volById(id);
+  if (!v || repairTried.has(id)) return;
+  repairTried.add(id);
+  try {
+    const blob = await DB.getBlob(id);
+    if (!blob) return;
+    const doc = await openDocSafe(blob);
+    try { v.cover = await makeCover(doc); } finally { try { doc.destroy(); } catch (e) {} }
+    await DB.putVol(v);
+    if (!R.open) renderLibrary();
+  } catch (e) { console.warn('Could not rebuild a cover', e); }
+}
+library.addEventListener('error', e => {
+  const img = e.target;
+  if (!img || img.tagName !== 'IMG') return;
+  const open = img.closest && img.closest('[data-open]');
+  if (open) repairCover(open.dataset.open);
+}, true);
 let pendingCont = null;
 function askDropFromContinue(id){
   const v = volById(id);
@@ -795,18 +827,11 @@ $('logLink').addEventListener('click', () => {
     '<li><b>Version ' + esc(e.v) + (e.v === APP_VERSION ? ' (current)' : '') + '</b><span>' + esc(e.when) + '</span><ul>' + e.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></li>').join('');
   openSheet('logSheet');
 });
-/* Links dim for a moment when tapped, like links in any other app. */
-document.querySelectorAll('.linkbtn').forEach(el => {
-  let t0 = 0;
-  const up = () => setTimeout(() => el.classList.remove('pressed'), Math.max(0, 220 - (Date.now() - t0)));
-  el.addEventListener('pointerdown', () => { t0 = Date.now(); el.classList.add('pressed'); });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, up));
-});
-/* Buttons light up only while a finger is actually down, then go back to normal (iPhone keeps :hover stuck after a tap). */
+/* Links and buttons light up only while a finger is actually down, then go back to normal (iPhone keeps :hover stuck after a tap). */
 (() => {
-  let cur = null, t0 = 0;
-  const release = () => { const el = cur; cur = null; if (el) setTimeout(() => el.classList.remove('pressed'), Math.max(0, 120 - (Date.now() - t0))); };
-  document.addEventListener('pointerdown', e => { const el = e.target.closest && e.target.closest('.btn,.menu-item'); if (!el) return; cur = el; t0 = Date.now(); el.classList.add('pressed'); }, true);
+  let cur = null, t0 = 0, hold = 120;
+  const release = () => { const el = cur; cur = null; if (el) setTimeout(() => el.classList.remove('pressed'), Math.max(0, hold - (Date.now() - t0))); };
+  document.addEventListener('pointerdown', e => { const el = e.target.closest && e.target.closest('.btn,.menu-item,.linkbtn'); if (!el) return; cur = el; t0 = Date.now(); hold = el.classList.contains('linkbtn') ? 220 : 120; el.classList.add('pressed'); }, true);
   ['pointerup', 'pointercancel', 'dragstart', 'contextmenu'].forEach(ev => document.addEventListener(ev, release, true));
   window.addEventListener('blur', release);
 })();
@@ -838,7 +863,7 @@ $('settingsBtn').addEventListener('click', () => { clearTimeout(verTimer); $('ve
 
 /* Refresh: fetch the newest copy of the app from the internet. The saved copy is only replaced after everything downloaded, so a bad connection never breaks the app. */
 let verTimer = 0;
-async function refreshApp(){
+async function refreshApp(force){
   const btn = $('updateBtn'), st = $('verState');
   clearTimeout(verTimer);
   btn.disabled = true; st.textContent = 'Checking…';
@@ -853,7 +878,15 @@ async function refreshApp(){
     const html = await rIndex.clone().text();
     const m = html.match(/APP_VERSION = '([^']+)'/);
     if (!m) throw new Error('no version');
-    if (m[1] === APP_VERSION) { st.textContent = 'You have the latest version.'; verTimer = setTimeout(() => { st.textContent = ''; }, 4000); return; }
+    if (m[1] === APP_VERSION && !force) {
+      st.textContent = 'You have the latest version. ';
+      const again = document.createElement('button');
+      again.type = 'button'; again.className = 'linkbtn'; again.textContent = 'Refresh anyway.';
+      again.addEventListener('click', () => refreshApp(true));
+      st.appendChild(again);
+      verTimer = setTimeout(() => { st.textContent = ''; }, 6000);
+      return;
+    }
     const fresh = [['index.html', rIndex]];
     for (const f of APP_FILES) if (f !== 'index.html') fresh.push([f, await get(f)]);
     if (window.caches) {
@@ -862,7 +895,7 @@ async function refreshApp(){
       for (const [f, resp] of fresh) await cache.put(new URL(f, base).href, resp);
     }
     try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) reg.update().catch(() => {}); } catch (e) {}
-    st.textContent = 'Updated to version ' + m[1] + '. Restarting…';
+    st.textContent = (m[1] === APP_VERSION ? 'Refreshed. Restarting…' : 'Updated to version ' + m[1] + '. Restarting…');
     setTimeout(() => location.reload(), 700);
   } catch (e) {
     st.textContent = 'Could not reach the internet. Try again when you are connected.';
@@ -871,7 +904,7 @@ async function refreshApp(){
     btn.disabled = false;
   }
 }
-$('updateBtn').addEventListener('click', refreshApp);
+$('updateBtn').addEventListener('click', () => refreshApp(false));
 async function refreshStorage(){
   let text = vols.length + (vols.length === 1 ? ' title' : ' titles') + ' saved in this app.';
   try {
@@ -1752,9 +1785,11 @@ async function boot(){
     folders = all.filter(x => x.isFolder);
     vols = all.filter(x => !x.isFolder).map(v => Object.assign({ folder: null, page: 1, pos: 0, posY: 0, lastOpened: 0, bookmarks: [] }, v));
     vols.sort((a, b) => natural(a.name, b.name));
+    await Promise.all(vols.map(detachCover));
   } catch (e) { console.error(e); vols = []; folders = []; }
   if (location.hash === '#read') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; } }
   renderLibrary();
+  for (const v of vols.filter(x => !x.cover)) await repairCover(v.id);
 }
 boot();
 })();
