@@ -155,14 +155,19 @@ svg{display:block;flex:none}
 .pager span{color:var(--muted)}
 
 /* ---------- Sheets, toast, busy ---------- */
-.sheet-wrap{position:absolute;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;background:var(--scrim)}
-.sheet{width:100%;max-width:560px;max-height:88%;overflow-y:auto;display:grid;gap:14px;align-content:start;padding:18px 16px;border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;background:var(--surface);
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:max(18px,env(safe-area-inset-bottom,0px))}
+.sheet-wrap{position:absolute;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;background:var(--scrim);padding:0 12px 12px}
+.sheet{width:100%;max-width:560px;max-height:88%;overflow-y:auto;display:grid;gap:14px;align-content:start;padding:18px 16px;border:1px solid var(--line);border-radius:28px;background:var(--surface);
+  padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px));padding-bottom:22px}
 .sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .sheet h2{margin:0;font-size:18px;letter-spacing:-.01em}
 .sheet h3{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .sheet p{margin:0;color:var(--muted)}
-.linkbtn{display:inline;margin:0;padding:0;border:0;background:none;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.linkbtn{display:inline;margin:0;padding:0;border:0;background:none;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:color .2s}
+.linkbtn.pressed{color:#5c6371;transition:color .05s}
+.vlog{display:grid;gap:14px;margin:0;padding:0;list-style:none}
+.vlog b{display:block;color:var(--fg);font-weight:600}
+.vlog span{display:block;color:var(--muted);font-size:13px}
+.vlog ul{margin:6px 0 0;padding-left:18px;color:var(--muted)}
 .sheet .group{display:grid;gap:10px}
 .sheet .row{display:flex;gap:10px;flex-wrap:wrap}
 .sheet textarea{width:100%;min-height:90px;resize:vertical;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
@@ -362,6 +367,7 @@ svg{display:block;flex:none}
       <div class="group">
         <h3>Version</h3>
         <p id="verText"></p>
+        <p><button class="linkbtn" id="logLink" type="button">See version log</button></p>
         <div class="row"><button class="btn" id="updateBtn" type="button">Refresh app</button></div>
         <p id="verState"></p>
       </div>
@@ -391,6 +397,13 @@ svg{display:block;flex:none}
     </div>
   </div>
 
+  <div class="sheet-wrap" id="logSheet" hidden>
+    <div class="sheet" role="dialog" aria-label="Version log">
+      <header><h2>Version log</h2><button class="btn" id="logClose" type="button">Done</button></header>
+      <ul class="vlog" id="logList"></ul>
+    </div>
+  </div>
+
   <div id="toast" role="status" aria-live="polite"></div>
   <div id="busy" role="status" hidden><div class="spinner"></div><p id="busyText">Working…</p><div id="busyBar" hidden><i></i></div></div>
 </div>
@@ -401,7 +414,15 @@ svg{display:block;flex:none}
 <script>
 (() => {
 'use strict';
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.4';
+/* Newest first. Times are Eastern. Add a line here with every new version. */
+const VERSION_LOG = [
+  { v: '1.4', when: 'Dec 7, 2026, 7:04 PM', notes: ['Popups are now rounded on every corner and float just above the bottom edge', 'Links darken briefly when tapped', 'Added this version log'] },
+  { v: '1.3', when: 'Dec 7, 2026, 6:43 PM', notes: ['Popups now fill the screen height', 'The keep my titles button became a link under the storage text'] },
+  { v: '1.2', when: 'Dec 7, 2026, 6:27 PM', notes: ['Added the Version section and the Refresh app button', 'The app now fills the whole screen, including behind the notch and home bar'] },
+  { v: '1.1', when: 'Dec 7, 2026, 6:19 PM', notes: ['Storage text now shows the percentage used', 'A little more space above the title to avoid the iPhone top blur'] },
+  { v: '1.0', when: 'Dec 7, 2026, 6:07 PM', notes: ['First Home Screen release of Koma Reader'] }
+];
 const APP_FILES = ['index.html', 'manifest.webmanifest', 'pdf.min.js', 'pdf.worker.min.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const PDFJS_WORKER = 'pdf.worker.min.js';
 const $ = id => document.getElementById(id);
@@ -747,11 +768,24 @@ addEventListener('drop', e => {
 /* ---------- Sheets ---------- */
 function openSheet(id){ toastEl.classList.remove('on'); $(id).hidden = false; }
 function closeSheet(id){ $(id).hidden = true; }
-['bmSheet', 'volSheet', 'setSheet', 'contSheet', 'addSheet', 'nameSheet', 'folderSheet', 'moveSheet'].forEach(id => {
+['bmSheet', 'volSheet', 'setSheet', 'logSheet', 'contSheet', 'addSheet', 'nameSheet', 'folderSheet', 'moveSheet'].forEach(id => {
   $(id).addEventListener('click', e => { if (e.target === $(id)) closeSheet(id); });
 });
 $('bmClose').addEventListener('click', () => closeSheet('bmSheet'));
 $('setClose').addEventListener('click', () => closeSheet('setSheet'));
+$('logClose').addEventListener('click', () => closeSheet('logSheet'));
+$('logLink').addEventListener('click', () => {
+  $('logList').innerHTML = VERSION_LOG.map(e =>
+    '<li><b>Version ' + esc(e.v) + (e.v === APP_VERSION ? ' (current)' : '') + '</b><span>' + esc(e.when) + '</span><ul>' + e.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></li>').join('');
+  openSheet('logSheet');
+});
+/* Links dim for a moment when tapped, like links in any other app. */
+document.querySelectorAll('.linkbtn').forEach(el => {
+  let t0 = 0;
+  const up = () => setTimeout(() => el.classList.remove('pressed'), Math.max(0, 220 - (Date.now() - t0)));
+  el.addEventListener('pointerdown', () => { t0 = Date.now(); el.classList.add('pressed'); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, up));
+});
 $('volCancel').addEventListener('click', () => closeSheet('volSheet'));
 
 let pendingRemove = null, removeArmed = false;
@@ -1703,7 +1737,7 @@ boot();
 /* Home Screen app: the page fills the whole screen. Content keeps clear of the notch and home bar,
    but popups, their dim layer and the reader background run edge to edge so no strip shows a different color. */
 #app{position:fixed;inset:0;height:auto}
-html:has(.sheet-wrap:not([hidden])){background:var(--surface)}
+html:has(.sheet-wrap:not([hidden])){background:#050608}
 #library{top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px)}
 #stage{top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px)}
 .bar.top{padding-top:calc(10px + env(safe-area-inset-top,0px))}
