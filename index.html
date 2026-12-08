@@ -47,10 +47,12 @@ svg{display:block;flex:none}
 
 .btn{margin:0;height:40px;min-width:40px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:8px;
   background:color-mix(in srgb,var(--surface) 90%,transparent);cursor:pointer;font-weight:600;touch-action:manipulation;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.btn:hover{background:var(--surface-2)}
+.btn.pressed{background:var(--surface-2)}
+@media (hover:hover){.btn:hover{background:var(--surface-2)}}
 .btn.icon{padding:0;width:40px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#fff)}
+.btn.primary.pressed{background:color-mix(in srgb,var(--accent) 88%,#fff)}
+@media (hover:hover){.btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#fff)}}
 .btn.danger{color:var(--danger)}
 
 /* ---------- Library ---------- */
@@ -72,7 +74,7 @@ svg{display:block;flex:none}
   --gl:max(16px,env(safe-area-inset-left,0px));--gr:max(16px,env(safe-area-inset-right,0px));
   padding:2px var(--gr) 10px var(--gl);margin-left:calc(-1 * var(--gl));margin-right:calc(-1 * var(--gr));scroll-padding-left:var(--gl);scrollbar-width:none}
 .row-scroll::-webkit-scrollbar{display:none}
-.row-scroll .vol{flex:none;width:101px;scroll-snap-align:start}
+.row-scroll .vol{flex:none;width:94px;scroll-snap-align:start}
 .row-scroll{padding-bottom:2px}
 .row-scroll .vol .meta b{-webkit-line-clamp:1;font-size:13px}
 .row-scroll .vol .meta span{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -95,7 +97,8 @@ svg{display:block;flex:none}
 .sheet .note{font-size:13px}
 .menu-list{display:grid;gap:8px}
 .menu-item{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);text-align:left;cursor:pointer;touch-action:manipulation}
-.menu-item:hover:not(:disabled){background:var(--surface-2)}
+.menu-item.pressed:not(:disabled){background:var(--surface-2)}
+@media (hover:hover){.menu-item:hover:not(:disabled){background:var(--surface-2)}}
 .menu-item:disabled{opacity:.5;cursor:default}
 .menu-item b{display:block;font-weight:650}
 .menu-item small{display:block;color:var(--muted)}
@@ -422,9 +425,10 @@ svg{display:block;flex:none}
 <script>
 (() => {
 'use strict';
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 /* Newest first. Times are Eastern. Add a line here with every new version. */
 const VERSION_LOG = [
+  { v: '1.8', when: 'Dec 7, 2026, 7:52 PM', notes: ['Continue reading previews a touch smaller so the Library fits above the dark bar', 'Buttons no longer stay lit after a tap', 'The message under Refresh app disappears by itself after a few seconds'] },
   { v: '1.7', when: 'Dec 7, 2026, 7:46 PM', notes: ['Continue reading previews are a bit bigger again, so the Library ends just above the dark bar on iPhone'] },
   { v: '1.6', when: 'Dec 7, 2026, 7:36 PM', notes: ['Smaller Continue reading previews so more of the Library fits on screen', 'Less empty space under the Refresh app button', 'Titles in the Library are sorted A to Z by the name shown, after folders'] },
   { v: '1.5', when: 'Dec 7, 2026, 7:15 PM', notes: ['Smaller text in Settings so fewer lines wrap', 'Popups are less rounded', 'Cancel and Done buttons replaced by a soft X (Add, Settings and Version log)', 'Fixed the time shown for 1.4'] },
@@ -797,6 +801,14 @@ document.querySelectorAll('.linkbtn').forEach(el => {
   el.addEventListener('pointerdown', () => { t0 = Date.now(); el.classList.add('pressed'); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, up));
 });
+/* Buttons light up only while a finger is actually down, then go back to normal (iPhone keeps :hover stuck after a tap). */
+(() => {
+  let cur = null, t0 = 0;
+  const release = () => { const el = cur; cur = null; if (el) setTimeout(() => el.classList.remove('pressed'), Math.max(0, 120 - (Date.now() - t0))); };
+  document.addEventListener('pointerdown', e => { const el = e.target.closest && e.target.closest('.btn,.menu-item'); if (!el) return; cur = el; t0 = Date.now(); el.classList.add('pressed'); }, true);
+  ['pointerup', 'pointercancel', 'dragstart', 'contextmenu'].forEach(ev => document.addEventListener(ev, release, true));
+  window.addEventListener('blur', release);
+})();
 $('volCancel').addEventListener('click', () => closeSheet('volSheet'));
 
 let pendingRemove = null, removeArmed = false;
@@ -821,11 +833,13 @@ $('volRemove').addEventListener('click', async () => {
   toast('Removed ' + v.title);
 });
 
-$('settingsBtn').addEventListener('click', () => { $('verText').textContent = 'Version ' + APP_VERSION; $('verState').textContent = ''; openSheet('setSheet'); refreshStorage(); });
+$('settingsBtn').addEventListener('click', () => { clearTimeout(verTimer); $('verText').textContent = 'Version ' + APP_VERSION; $('verState').textContent = ''; openSheet('setSheet'); refreshStorage(); });
 
 /* Refresh: fetch the newest copy of the app from the internet. The saved copy is only replaced after everything downloaded, so a bad connection never breaks the app. */
+let verTimer = 0;
 async function refreshApp(){
   const btn = $('updateBtn'), st = $('verState');
+  clearTimeout(verTimer);
   btn.disabled = true; st.textContent = 'Checking…';
   try {
     const base = new URL('.', location.href), bust = '?fresh=' + Date.now();
@@ -838,7 +852,7 @@ async function refreshApp(){
     const html = await rIndex.clone().text();
     const m = html.match(/APP_VERSION = '([^']+)'/);
     if (!m) throw new Error('no version');
-    if (m[1] === APP_VERSION) { st.textContent = 'You have the latest version.'; return; }
+    if (m[1] === APP_VERSION) { st.textContent = 'You have the latest version.'; verTimer = setTimeout(() => { st.textContent = ''; }, 4000); return; }
     const fresh = [['index.html', rIndex]];
     for (const f of APP_FILES) if (f !== 'index.html') fresh.push([f, await get(f)]);
     if (window.caches) {
@@ -851,6 +865,7 @@ async function refreshApp(){
     setTimeout(() => location.reload(), 700);
   } catch (e) {
     st.textContent = 'Could not reach the internet. Try again when you are connected.';
+    verTimer = setTimeout(() => { st.textContent = ''; }, 5000);
   } finally {
     btn.disabled = false;
   }
