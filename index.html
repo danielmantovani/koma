@@ -115,7 +115,7 @@ svg{display:block;flex:none}
 .vol .meta{display:grid;gap:1px;min-width:0}
 .vol .meta b{font-weight:650;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .vol .meta span{color:var(--muted);font-size:12.5px}
-.vol-more{position:absolute;top:6px;right:6px;width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:50%;
+.vol-more{padding:0;position:absolute;top:6px;right:6px;width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:50%;
   background:color-mix(in srgb,#000 62%,transparent);color:var(--fg);cursor:pointer;touch-action:manipulation}
 
 
@@ -425,9 +425,10 @@ svg{display:block;flex:none}
 <script>
 (() => {
 'use strict';
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 /* Newest first. Times are Eastern. Add a line here with every new version. */
 const VERSION_LOG = [
+  { v: '1.9', when: 'Dec 7, 2026, 7:56 PM', notes: ['The X on Continue reading previews is now centered in its bubble'] },
   { v: '1.8', when: 'Dec 7, 2026, 7:52 PM', notes: ['Continue reading previews a touch smaller so the Library fits above the dark bar', 'Buttons no longer stay lit after a tap', 'The message under Refresh app disappears by itself after a few seconds'] },
   { v: '1.7', when: 'Dec 7, 2026, 7:46 PM', notes: ['Continue reading previews are a bit bigger again, so the Library ends just above the dark bar on iPhone'] },
   { v: '1.6', when: 'Dec 7, 2026, 7:36 PM', notes: ['Smaller Continue reading previews so more of the Library fits on screen', 'Less empty space under the Refresh app button', 'Titles in the Library are sorted A to Z by the name shown, after folders'] },
